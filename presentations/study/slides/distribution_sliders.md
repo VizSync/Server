@@ -1,0 +1,1 @@
+"Watch the age slider with me--across every cohort there's a calm zone between 3 and 6 device hours where stress stays under about 4.7 and happiness stays above 7, but once we blow past 10 hours stress shoots into the 5.6-8.5 range, happiness sinks toward 6 and even 3, and the histogram reminds us that 38% of people already report happiness at or below their stress score."

@@ -1,0 +1,264 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Audience Mobile · VizSync</title>
+  <link rel="icon" type="image/png" href="/static/favicon.png"/>
+  <script src="https://cdn.plot.ly/plotly-3.1.1.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+  <script>
+    (function(){
+      var storageKey = 'vizsync:theme:audience';
+      window.__vizsyncAudienceThemeKey = storageKey;
+      var stored = null;
+      try {
+        stored = localStorage.getItem(storageKey);
+      } catch (err) {
+        stored = null;
+      }
+      if (stored === 'dark' || stored === 'light') {
+        document.documentElement.dataset.theme = stored;
+      } else {
+        document.documentElement.dataset.theme = 'light';
+      }
+    })();
+  </script>
+  <style>
+    html,body { height:100%; margin:0; overflow:hidden; }
+    :root { color-scheme: light dark; }
+    html[data-theme="dark"] { color-scheme: dark; }
+    html[data-theme="light"] { color-scheme: light; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:#050505; color:#f5f5f5; }
+    #stage {
+      display: grid;
+      grid-template-columns: 1fr;
+      grid-template-rows: 100vh;
+      width: 100%;
+      height: 100%;
+      place-items: center;
+    }
+    #infoPane { display:none !important; }
+    #contextPanel { overflow-y:auto; font-size:.95rem; line-height:1.4; }
+    #contextPanel ul { padding-left:1.25rem; }
+    #contextPanel li { margin-bottom:.35rem; }
+    .brand { display:flex; align-items:center; margin-bottom:.35rem; }
+    .brand img { width: 220px; height: auto; object-fit: contain; }
+    .heading-row { display:flex; align-items:center; gap:.75rem; flex-wrap:wrap; }
+    #titleText { margin:0; font-size:1.35rem; letter-spacing:.02em; }
+    #subtitleText { margin:0; color:#bbb; font-size:1rem; }
+    body[data-layout="full"] #contextPanel { display:none; }
+    body[data-layout="title-only"] #chart,
+    body[data-layout="section-only"] #chart { display:flex; align-items:center; justify-content:center; padding:4rem 2rem; }
+    body[data-layout="title-only"] #infoPane,
+    body[data-layout="section-only"] #infoPane { display:none; }
+    body[data-layout="title-only"] #stage,
+    body[data-layout="section-only"] #stage { grid-template-columns: 1fr; }
+    body[data-layout="stacked-context"] #stage { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+    body[data-layout="stacked-context"] #infoPane { border-right:none; border-bottom:1px solid rgba(255,255,255,0.08); }
+    #chart {
+      width: min(100%, calc(100vh * (16 / 9)));
+      aspect-ratio: 16 / 9;
+      height: auto;
+      position: relative;
+      max-height: 100vh;
+      overflow: visible;
+    }
+    .annotation-layer { position:absolute; inset:0; z-index:6; pointer-events:none; }
+    .annotation-layer canvas { width:100%; height:100%; display:block; }
+    .meta-banner-row {
+      position:fixed;
+      top:14px;
+      right:16px;
+      z-index:1000;
+      display:flex;
+      gap:.5rem;
+      flex-wrap:wrap;
+      align-items:center;
+      justify-content:flex-end;
+    }
+    body.mobile-preview .meta-banner-row { display:none !important; }
+    .info-badge {
+      padding:.45rem .65rem;
+      border-radius:.55rem;
+      border:1px solid rgba(255,255,255,.3);
+      background:rgba(0,0,0,.55);
+      color:#fff;
+      font-size:.9rem;
+      backdrop-filter: blur(2px);
+    }
+    .info-badge code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing:.12em;
+      font-weight:700;
+      font-size:1rem;
+      margin-left:.35rem;
+    }
+    .title-only { width:100%; border:1px solid #d1d5db; border-radius:1.25rem; padding:3rem; text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1rem; background:#fff; color:#111; }
+    .title-only h2 { margin:0; color:#111; }
+    .title-only.narrative-title h2 { font-size:4.2rem; }
+    .title-only.narrative-section h2 { font-size:2.8rem; }
+    .title-only p { margin:0; font-size:1.3rem; color:#111; }
+    html, body.mobile-preview { height:100%; }
+    body.mobile-preview { margin:0; padding:0; display:flex; flex-direction:column; }
+    body.mobile-preview #stage {
+      flex:1;
+      width:100%;
+      height:100%;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:.5rem;
+      box-sizing:border-box;
+    }
+    body.mobile-preview #chart {
+      width:100vw;
+      height:100vh;
+      max-width:100vw;
+      max-height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+    }
+    body.mobile-preview #chart > div,
+    body.mobile-preview #chart .plot-container,
+    body.mobile-preview #chart .main-svg,
+    body.mobile-preview #chart .svg-container {
+      width:100% !important;
+      height:100% !important;
+      max-width:100% !important;
+      max-height:100% !important;
+    }
+    body.mobile-preview #chart.non-interactive,
+    body.mobile-preview #chart.non-interactive * {
+      pointer-events:none !important;
+      touch-action:none !important;
+    }
+    .mobile-theme-toggle {
+      position:fixed;
+      top:12px;
+      left:16px;
+      z-index:1200;
+      display:flex;
+      align-items:center;
+      gap:.35rem;
+      border-radius:.5rem;
+      border:1px solid rgba(255,255,255,0.35);
+      background:rgba(0,0,0,0.55);
+      color:#fff;
+      padding:.25rem .5rem;
+      font-size:.9rem;
+      backdrop-filter:blur(2px);
+    }
+    .mobile-theme-toggle select {
+      border:none;
+      background:transparent;
+      color:inherit;
+      font:inherit;
+    }
+    html[data-theme="light"] body { background:#f5f5f7; color:#111; }
+    html[data-theme="light"] #subtitleText { color:#475467; }
+    html[data-theme="light"] body[data-layout="stacked-context"] #infoPane { border-bottom:1px solid rgba(15,23,42,0.1); }
+    html[data-theme="light"] .info-badge {
+      border:1px solid rgba(15,23,42,0.2);
+      background:rgba(255,255,255,0.92);
+      color:#0f172a;
+    }
+    html[data-theme="light"] .mobile-theme-toggle {
+      border-color:rgba(15,23,42,0.15);
+      background:rgba(255,255,255,0.95);
+      color:#0f172a;
+    }
+  </style>
+</head>
+<body class="mobile-preview">
+  <div class="mobile-theme-toggle" aria-label="Theme selector">
+    <span>Theme</span>
+    <select id="audienceMobileThemeSelect">
+      <option value="system">System</option>
+      <option value="light">Light</option>
+      <option value="dark">Dark</option>
+    </select>
+  </div>
+  <div id="stage">
+    <div id="infoPane">
+      <div>
+        <div class="heading-row">
+          <div class="brand">
+            <img src="/static/vizsync_logo.png" alt="VizSync logo">
+          </div>
+          <h1 id="titleText"></h1>
+        </div>
+        <p id="subtitleText"></p>
+      </div>
+      <div id="contextPanel"></div>
+    </div>
+    <div id="chart"></div>
+  </div>
+  <div id="metaBannerRow" class="meta-banner-row" hidden>
+    <div id="presenterNameBadge" class="info-badge" hidden>
+      <span id="presenterNameText"></span>
+    </div>
+  <div id="audienceUrlBadge" class="info-badge" hidden>
+      <span id="audienceUrlText"></span>
+    </div>
+    <div id="audienceCodeBadge" class="info-badge" hidden>
+      <code id="audienceCodeText"></code>
+    </div>
+  </div>
+<script>
+  (function(){
+    var storageKey = window.__vizsyncAudienceThemeKey || 'vizsync:theme:audience';
+    var root = document.documentElement;
+    var select = document.getElementById('audienceMobileThemeSelect');
+    function applyTheme(value){
+      if (value === 'dark' || value === 'light') {
+        root.dataset.theme = value;
+      } else {
+        delete root.dataset.theme;
+      }
+      if (select) {
+        select.value = (value === 'dark' || value === 'light') ? value : 'system';
+      }
+    }
+    function persistTheme(value){
+      try {
+        if (value === 'dark' || value === 'light') {
+          localStorage.setItem(storageKey, value);
+        } else {
+          localStorage.removeItem(storageKey);
+        }
+      } catch (err) { /* noop */ }
+    }
+    var stored = null;
+    try {
+      stored = localStorage.getItem(storageKey);
+    } catch (err) {
+      stored = null;
+    }
+    applyTheme(stored);
+    if (select) {
+      select.addEventListener('change', function(){
+        var value = select.value;
+        var normalized = (value === 'dark' || value === 'light') ? value : null;
+        applyTheme(normalized);
+        persistTheme(normalized);
+      });
+    }
+  })();
+</script>
+<script>
+  window.presentationConfig = {
+    socketPath: '/ws/presentation_preview',
+    socketRequiresKey: false,
+    allowNavigation: false,
+    enableMetaBanners: false,
+    requireAudienceAccess: true,
+    enableInteractions: false,
+    fullScreen: true
+  };
+</script>
+<script src="/static/presentation.js"></script>
+
+</body>
+</html>

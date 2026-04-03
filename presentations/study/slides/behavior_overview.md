@@ -1,0 +1,1 @@
+"As we get rolling, keep in mind that device hours, sleep routines, and mental health scores move together, so I'll keep pointing out inflection points rather than obsessing over single absolute values."

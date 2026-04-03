@@ -1,0 +1,2901 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Presenter · VizSync</title>
+  <link rel="icon" type="image/png" href="/static/favicon.png"/>
+  <script src="https://cdn.plot.ly/plotly-3.1.1.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+  <script>
+    (function(){
+      var storageKey = 'vizsync:theme:presenter';
+      window.__vizsyncPresenterThemeKey = storageKey;
+      var stored = null;
+      try {
+        stored = localStorage.getItem(storageKey);
+      } catch (err) {
+        stored = null;
+      }
+      if (stored === 'dark' || stored === 'light') {
+        document.documentElement.dataset.theme = stored;
+      } else {
+        document.documentElement.dataset.theme = 'light';
+      }
+    })();
+  </script>
+  <style>
+    :root { color-scheme: light dark; }
+    html[data-theme="dark"] { color-scheme: dark; }
+    html[data-theme="light"] { color-scheme: light; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 1rem; }
+    .brand { display:flex; align-items:center; gap:.8rem; }
+    .brand img { width: 150px; height: auto; object-fit: contain; }
+    .brand h2 { margin: 0; }
+    .page-head { display:flex; justify-content:space-between; align-items:center; gap:.75rem; flex-wrap:wrap; }
+    .page-actions { display:flex; flex-direction:column; align-items:flex-end; gap:.4rem; }
+    .page-actions-row { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; justify-content:flex-end; }
+    .page-toggles { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; justify-content:flex-end; }
+    .access-card { display:flex; align-items:center; gap:.5rem; border:1px solid #d1d5db; border-radius:.6rem; padding:.35rem .5rem; }
+    .access-card select { border:1px solid #d1d5db; border-radius:.35rem; padding:.2rem .4rem; background:#fff; font:inherit; color:inherit; }
+    .access-code { font-weight:700; letter-spacing:.12em; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .toolbar { display:flex; gap:.5rem; margin-bottom:.75rem; flex-wrap:wrap; align-items:center; }
+    .preview-nav { display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; }
+    .preview-actions { margin-left:auto; display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; justify-content:flex-end; }
+    button { padding:.5rem .75rem; }
+    .muted { color:#666; font-size:.9rem; }
+    .grid { display:grid; grid-template-columns: 2.0fr .7fr; gap: 1rem; align-items:stretch; }
+    .card { border:1px solid #ddd; border-radius:.6rem; padding:.75rem; background:#fff; }
+    @media (max-width: 900px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    #chart {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      min-height: 0;
+      position: relative;
+      overflow: visible;
+    }
+    .annotation-layer { position:absolute; inset:0; z-index:6; pointer-events:none; }
+    .annotation-layer canvas { width:100%; height:100%; display:block; }
+    .annotate-active { outline:4px solid #2563eb; outline-offset:1px; }
+    .meta-box { border-top:1px solid #eee; margin-top:1rem; padding-top:1rem; display:flex; flex-direction:column; gap:.35rem; font-size:.9rem; }
+    .section-head { display:flex; align-items:center; justify-content:space-between; gap:.6rem; flex-wrap:wrap; margin-bottom:.35rem; }
+    .section-head h3 { margin:0; }
+    .section-head-title { display:flex; flex-direction:column; gap:.15rem; }
+    .section-subhead { font-size:.85rem; color:#6b7280; }
+    .card h3,
+    .section-head h3,
+    .analytics-title-wrap h3 { font-size:1.1rem; }
+    .section-info { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; }
+    .meta-head { display:flex; justify-content:space-between; gap:1rem; flex-wrap:wrap; }
+    .meta-head h4 { margin:0; font-size:1.05rem; }
+    .meta-head p { margin:0; }
+    .meta-context { background:#f5f5f7; border:1px solid #e5e7eb; border-radius:.6rem; padding:.6rem .8rem; max-height:10rem; overflow:auto; }
+    .title-only { min-height:40vh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:2rem 1.5rem; border:1px solid #d1d5db; border-radius:1rem; background:#fff; color:#111; }
+    .title-only__content h2 { margin:0; color:#111; }
+    .title-only.narrative-title .title-only__content h2 { font-size:3.2rem; }
+    .title-only.narrative-section .title-only__content h2 { font-size:2rem; }
+    .title-only p, .title-only .muted { color:#111; }
+    .bar { display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; margin:.5rem 0; }
+    .chip { display:inline-flex; align-items:center; gap:.35rem; border:1px solid #ccc; border-radius:.75rem; padding:.15rem .5rem; }
+    .preset-controls { display:flex; align-items:center; gap:.4rem; }
+    .preset-buttons { display:flex; align-items:center; gap:.25rem; }
+    .preset-btn { min-width:2rem; border:1px solid #cbd5e1; border-radius:.4rem; padding:.2rem 0; font-weight:600; font-size:.7rem; background:#fff; color:#1f2937; }
+    .preset-btn.preset-empty { opacity:.45; }
+    .preset-btn.preset-filled { background:#e0f2fe; border-color:#38bdf8; color:#0f172a; }
+    .preset-btn.preset-match { background:#d1fae5; border-color:#22c55e; color:#065f46; }
+    .preset-btn:disabled { opacity:.35; cursor:not-allowed; }
+    #presetSetBtn.preset-set-active { box-shadow:0 0 0 2px #2563eb inset; color:#2563eb; border-color:#2563eb; }
+    #presetResetBtn { border:1px solid #e5e7eb; border-radius:.4rem; padding:.2rem .6rem; font-size:.7rem; background:#fff; color:#1f2937; display:none; }
+    #presetResetBtn.preset-reset-visible { display:inline-flex; }
+    #presetResetBtn.preset-reset-active { box-shadow:0 0 0 2px #ef4444 inset; color:#b91c1c; border-color:#ef4444; }
+    .stack { display:flex; flex-direction:column; gap:1rem; height:100%; min-height:0; }
+    .stack .card:last-child { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; }
+    #applyStatus { display:none !important; }
+    .analytics-card { min-height:0; }
+    .analytics-head { display:flex; justify-content:space-between; align-items:center; gap:.5rem; }
+    .analytics-title-wrap { display:flex; align-items:baseline; gap:.6rem; flex-wrap:wrap; }
+    .analytics-title-wrap h3 { font-size:1.1rem; }
+    .analytics-mode-slider {
+      position:relative;
+      display:inline-grid;
+      grid-template-columns:1fr 1fr;
+      align-items:center;
+      background:#e5e7eb;
+      border:1px solid #cbd5e1;
+      border-radius:.6rem;
+      padding:.1rem;
+      min-width:150px;
+    }
+    .analytics-mode-slider button {
+      position:relative;
+      z-index:1;
+      border:none;
+      background:transparent;
+      color:#374151;
+      font-size:.64rem;
+      font-weight:600;
+      padding:.25rem .45rem;
+      border-radius:.45rem;
+      cursor:pointer;
+    }
+    .analytics-mode-thumb {
+      position:absolute;
+      top:.1rem;
+      bottom:.1rem;
+      left:.1rem;
+      width:calc(50% - .1rem);
+      border-radius:.45rem;
+      background:#111827;
+      transition:transform .18s ease;
+      pointer-events:none;
+    }
+    .analytics-mode-slider.presentation .analytics-mode-thumb {
+      transform:translateX(100%);
+    }
+    .analytics-mode-slider.slide #analyticsModeSlide,
+    .analytics-mode-slider.presentation #analyticsModePresentation {
+      color:#fff;
+    }
+    .analytics-metrics { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); grid-auto-rows:auto; gap:.65rem; margin:.5rem 0; }
+    .analytics-stat { border:1px solid #e5e7eb; border-radius:.6rem; padding:.45rem .6rem; background:#f8fafc; word-break:break-word; }
+    .analytics-stat .label { font-size:.55rem; text-transform:uppercase; letter-spacing:.08em; margin:0; color:#6b7280; }
+    .analytics-stat .value { font-size:1.1rem; margin:.08rem 0; font-weight:600; line-height:1.2; }
+    .analytics-stat .detail { font-size:.74rem; margin:0; color:#6b7280; }
+    .done-state-red { color:#dc2626; }
+    .done-state-yellow { color:#ca8a04; }
+    .done-state-green { color:#16a34a; }
+    .analytics-actions { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.35rem; }
+    .analytics-updated { font-size:.72rem; margin-top:.5rem; display:block; }
+    .analytics-updated:empty { display:none; }
+    .overlay { position:fixed; inset:0; background:rgba(0,0,0,0.55); display:flex; align-items:center; justify-content:center; z-index:1000; padding:1rem; backdrop-filter:blur(2px); }
+    .overlay[hidden] { display:none; }
+    .overlay-card { background:#fff; color:#000; padding:1.5rem; border-radius:.9rem; box-shadow:0 20px 45px rgba(0,0,0,.35); width:min(960px, 95vw); max-height:90vh; overflow:auto; }
+    .analytics-table-wrap { max-height:60vh; overflow:auto; margin-top:1rem; }
+    .analytics-table { width:100%; border-collapse:collapse; font-size:.9rem; }
+    .analytics-table th, .analytics-table td { border-bottom:1px solid #e5e7eb; padding:.45rem .5rem; text-align:left; }
+    .analytics-table th { font-size:.8rem; text-transform:uppercase; letter-spacing:.08em; color:#6b7280; }
+    .analytics-table tr:last-child td { border-bottom:none; }
+    @media (prefers-color-scheme: dark) {
+      html:not([data-theme="light"]) .card { background:#111; border-color:#333; }
+      html:not([data-theme="light"]) .muted { color:#aaa; }
+      html:not([data-theme="light"]) body { background:#000; color:#eee; }
+      html:not([data-theme="light"]) .access-card { border-color:#374151; }
+      html:not([data-theme="light"]) .meta-context { background:#0d1117; border-color:#1f2937; }
+      html:not([data-theme="light"]) .analytics-stat { background:#0d1117; border-color:#242424; }
+      html:not([data-theme="light"]) .done-state-red { color:#f87171; }
+      html:not([data-theme="light"]) .done-state-yellow { color:#facc15; }
+      html:not([data-theme="light"]) .done-state-green { color:#4ade80; }
+      html:not([data-theme="light"]) .analytics-mode-slider { background:#1f2937; border-color:#374151; }
+      html:not([data-theme="light"]) .analytics-mode-slider button { color:#cbd5e1; }
+      html:not([data-theme="light"]) .analytics-mode-thumb { background:#f3f4f6; }
+      html:not([data-theme="light"]) .analytics-mode-slider.slide #analyticsModeSlide,
+      html:not([data-theme="light"]) .analytics-mode-slider.presentation #analyticsModePresentation { color:#111827; }
+      html:not([data-theme="light"]) .overlay-card { background:#0d1117; color:#f0f6fc; }
+      html:not([data-theme="light"]) :is(.analytics-table th, .analytics-table td) { border-color:#2d2d2d; }
+    }
+    html[data-theme="dark"] .card { background:#111; border-color:#333; }
+    html[data-theme="dark"] .muted { color:#aaa; }
+    html[data-theme="dark"] body { background:#000; color:#eee; }
+    html[data-theme="dark"] .access-card { border-color:#374151; }
+    html[data-theme="dark"] .meta-context { background:#0d1117; border-color:#1f2937; }
+    html[data-theme="dark"] .analytics-stat { background:#0d1117; border-color:#242424; }
+    html[data-theme="dark"] .done-state-red { color:#f87171; }
+    html[data-theme="dark"] .done-state-yellow { color:#facc15; }
+    html[data-theme="dark"] .done-state-green { color:#4ade80; }
+    html[data-theme="dark"] .analytics-mode-slider { background:#1f2937; border-color:#374151; }
+    html[data-theme="dark"] .analytics-mode-slider button { color:#cbd5e1; }
+    html[data-theme="dark"] .analytics-mode-thumb { background:#f3f4f6; }
+    html[data-theme="dark"] .analytics-mode-slider.slide #analyticsModeSlide,
+    html[data-theme="dark"] .analytics-mode-slider.presentation #analyticsModePresentation { color:#111827; }
+    html[data-theme="dark"] .overlay-card { background:#0d1117; color:#f0f6fc; }
+    html[data-theme="dark"] :is(.analytics-table th, .analytics-table td) { border-color:#2d2d2d; }
+    .error { color: #b00020; font-weight: 600; }
+    .ok { color: #198754; }
+
+    /* chat feed */
+    .chat {
+      display:flex;
+      flex-direction:column;
+      gap:.4rem;
+      height:auto;
+      flex:1 1 auto;
+      min-height:0;
+      max-height:68vh;
+      overflow-y:auto;
+      padding-right:.25rem;
+    }
+    .msg { max-width: 100%; align-self: flex-start; background: #f2f4f7; border:1px solid #e4e7eb; border-radius: 12px; padding: .4rem .6rem; cursor:pointer; display:flex; align-items:flex-start; gap:.55rem; }
+    .submission-thumb {
+      width: 180px;
+      height: 102px;
+      border:1px solid #cbd5e1;
+      border-radius:.35rem;
+      background:#fff;
+      padding:0;
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      flex:0 0 auto;
+      cursor:pointer;
+    }
+    .submission-thumb svg { width:100%; height:100%; display:block; border-radius:.3rem; }
+    .submission-thumb img { width:100%; height:100%; object-fit:cover; display:block; border-radius:.3rem; }
+    .msg .meta { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:.12rem; }
+    .msg .uid { font-weight:600; text-decoration: underline; }
+    .msg .meta-row { display:flex; align-items:center; gap:.4rem; flex-wrap:wrap; }
+    .msg .delete-btn { border:none; background:none; color:#b42318; text-decoration:underline; cursor:pointer; font-size:.82rem; padding:0; }
+    .msg:hover { filter: brightness(0.98); }
+    .linkish { border:none; background:none; color:#1f6feb; text-decoration:underline; cursor:pointer; font-size:.92rem; padding:0 .2rem; }
+    .copy-status { width:100%; text-align:right; font-size:.9rem; }
+    @media (prefers-color-scheme: dark) {
+      html:not([data-theme="light"]) .msg { background:#0d1117; border-color:#222; }
+      html:not([data-theme="light"]) .submission-thumb { background:#0b1220; border-color:#334155; }
+      html:not([data-theme="light"]) .msg .delete-btn { color:#ff9b8f; }
+      html:not([data-theme="light"]) .linkish { color:#8ab4ff; }
+      html:not([data-theme="light"]) .access-card select { background:#111; border-color:#333; color:#f0f6fc; }
+    }
+    html[data-theme="dark"] .msg { background:#0d1117; border-color:#222; }
+    html[data-theme="dark"] .submission-thumb { background:#0b1220; border-color:#334155; }
+    html[data-theme="dark"] .msg .delete-btn { color:#ff9b8f; }
+    html[data-theme="dark"] .linkish { color:#8ab4ff; }
+    html[data-theme="dark"] .access-card select { background:#111; border-color:#333; color:#f0f6fc; }
+    svg .axis-label { font-size:.9rem; fill:#444; }
+    svg .legend text { font-size:.8rem; fill:#444; }
+    @media (prefers-color-scheme: dark) {
+      html:not([data-theme="light"]) :is(svg .axis-label, svg .legend text) { fill:#bbb; }
+    }
+    html[data-theme="dark"] :is(svg .axis-label, svg .legend text) { fill:#bbb; }
+  </style>
+</head>
+<body>
+  <div class="page-head">
+    <div class="brand">
+      <a href="/">
+        <img src="/static/vizsync_logo.png" alt="VizSync logo">
+      </a>
+      <h2>Presenter Console</h2>
+    </div>
+    <div class="page-actions">
+      <div class="page-actions-row">
+        <form id="terminateForm" method="post" action="/api/presentation/terminate" style="margin:0">
+          <button id="terminateBtn" type="submit">Terminate Presentation</button>
+        </form>
+        <button id="copyAudienceViewBtn" type="button">Open Audience View</button>
+        <button id="openPresentationBtn" type="button">Open Presentation View</button>
+      </div>
+      <div class="page-toggles">
+        <label class="access-card">
+          <span class="muted">QR</span>
+          <select id="qrBannerPosition">
+            <option value="none">Hidden</option>
+            <option value="top-left">Top left</option>
+            <option value="top-right">Top right</option>
+            <option value="bottom-left">Bottom left</option>
+            <option value="bottom-right">Bottom right</option>
+          </select>
+        </label>
+        <label class="access-card">
+          <input id="audienceCodeEnabled" type="checkbox" checked>
+          <span class="muted">Entry Code</span>
+          <span id="audienceCodeValue" class="access-code" hidden></span>
+        </label>
+        <label class="access-card">
+          <input id="audienceUrlBannerEnabled" type="checkbox" checked>
+          <span class="muted">URL</span>
+        </label>
+        <label class="access-card">
+          <input id="presenterBannerEnabled" type="checkbox" checked>
+          <span class="muted">Presenter</span>
+        </label>
+        <label class="access-card">
+          <input id="analyticsEnabled" type="checkbox" checked>
+          <span class="muted">Analytics</span>
+        </label>
+        <label class="access-card">
+          <span class="muted">Theme</span>
+          <select id="presenterThemeSelect">
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </label>
+      </div>
+      <span id="copyAudienceViewStatus" class="muted copy-status" aria-live="polite"></span>
+    </div>
+  </div>
+
+  <div id="errorMsg" class="error" style="display:none"></div>
+
+  <div class="grid">
+    <!-- Left: Interactive preview (presenter edits here) -->
+    <div class="card">
+      <div class="section-head">
+        <h3>Live Preview</h3>
+        <div class="section-info">
+          <span id="cur" class="muted">Connecting…</span>
+          <span id="reveal" class="muted"></span>
+        </div>
+      </div>
+      <div class="bar">
+        <div class="preview-nav">
+          <button id="prevBtn" type="button">Prev slide</button>
+          <button id="nextBtn" type="button">Next slide</button>
+        </div>
+        <div class="preview-actions">
+          <div class="preset-controls" id="presetControls">
+            <button id="presetResetBtn" type="button">Reset</button>
+            <button id="presetSetBtn" type="button">Set</button>
+            <div class="preset-buttons">
+              <button type="button" class="preset-btn" data-preset-btn data-preset="1">1</button>
+              <button type="button" class="preset-btn" data-preset-btn data-preset="2">2</button>
+              <button type="button" class="preset-btn" data-preset-btn data-preset="3">3</button>
+              <button type="button" class="preset-btn" data-preset-btn data-preset="4">4</button>
+            </div>
+          </div>
+          <label class="chip"><input type="checkbox" id="liveMirror" checked> Live mirror</label>
+          <button id="annotateToggleBtn" type="button">Annotate</button>
+          <button id="clearSubmissionAnnotationsBtn" type="button" hidden>Clear annotations</button>
+          <button id="applyBtn" type="button">Apply to Presentation</button>
+          <button id="resetBtn" type="button">Reset View</button>
+          <span class="muted" id="applyStatus"></span>
+        </div>
+      </div>
+      <div id="chart"></div>
+      <div id="slideMeta" class="meta-box" aria-live="polite">
+        <div class="meta-head">
+          <h4 id="metaTitle"></h4>
+          <p id="metaSubtitle" class="muted"></p>
+        </div>
+        <div id="metaContext" class="meta-context muted" hidden></div>
+      </div>
+      <div id="controls" class="bar"></div>
+    </div>
+
+    <!-- Right: Chat + analytics -->
+    <div class="stack">
+      <div class="card analytics-card" id="slideAnalyticsCard">
+        <div class="analytics-head">
+          <div class="analytics-title-wrap">
+            <h3 style="margin:0" id="analyticsTitle">Slide Analytics</h3>
+          </div>
+          <div id="analyticsModeSlider" class="analytics-mode-slider slide" role="tablist" aria-label="Analytics mode">
+            <span class="analytics-mode-thumb" aria-hidden="true"></span>
+            <button id="analyticsModeSlide" type="button" role="tab" aria-selected="true">Slide</button>
+            <button id="analyticsModePresentation" type="button" role="tab" aria-selected="false">Presentation</button>
+          </div>
+        </div>
+        <p id="analyticsEmptyState" class="muted" style="margin:.5rem 0;">Collecting engagement data…</p>
+        <div id="analyticsMetrics" class="analytics-metrics" hidden>
+          <div class="analytics-stat">
+            <p class="label">Done</p>
+            <p class="value" id="analyticsDone">0%</p>
+          </div>
+          <div class="analytics-stat">
+            <p class="label">Interacting participants</p>
+            <p class="value" id="analyticsParticipants">0</p>
+          </div>
+          <div class="analytics-stat">
+            <p class="label">Currently on this slide</p>
+            <p class="value" id="analyticsCurrentOnSlide">0</p>
+          </div>
+          <div class="analytics-stat">
+            <p class="label">Audience submissions</p>
+            <p class="value" id="analyticsSubmissions">0</p>
+          </div>
+          <div class="analytics-stat">
+            <p class="label">All-time on this slide</p>
+            <p class="value" id="analyticsInteractions">0</p>
+          </div>
+          <div class="analytics-stat">
+            <p class="label">Avg time on slide</p>
+            <p class="value" id="analyticsAverageTime">0s</p>
+          </div>
+        </div>
+        <div id="presentationAnalyticsMetrics" class="analytics-metrics" hidden>
+          <div class="analytics-stat">
+            <p class="label">Total Interactions</p>
+            <p class="value" id="analyticsPresentationInteractions">0</p>
+          </div>
+          <div class="analytics-stat">
+            <p class="label">Interacting participants</p>
+            <p class="value" id="analyticsPresentationParticipants">0</p>
+          </div>
+          <div class="analytics-stat">
+            <p class="label">Audience submissions</p>
+            <p class="value" id="analyticsPresentationSubmissions">0</p>
+          </div>
+          <div class="analytics-stat">
+            <p class="label">Avg time per participant</p>
+            <p class="value" id="analyticsPresentationAverageTime">0s</p>
+          </div>
+          <div class="analytics-stat">
+            <p class="label">Total watch time</p>
+            <p class="value" id="analyticsPresentationTotalTime">0s</p>
+          </div>
+        </div>
+        <p class="muted analytics-updated" id="analyticsUpdated"></p>
+        <div class="analytics-actions" id="presentationAnalyticsActions" hidden>
+          <button id="analyticsExportBtn" type="button">Export CSV</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="section-head">
+          <div class="section-head-title">
+            <h3 style="margin-top:0">Audience Submissions</h3>
+            <span class="section-subhead">This slide</span>
+          </div>
+          <button id="clearSlideSubmissionsBtn" type="button" class="linkish">Clear all</button>
+        </div>
+        <div id="chat" class="chat" aria-live="polite" aria-busy="false"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="analyticsOverlay" class="overlay" hidden aria-hidden="true" role="dialog" aria-labelledby="analyticsOverlayTitle">
+    <div class="overlay-card">
+      <div class="analytics-head" style="margin-bottom:.5rem;">
+        <h3 id="analyticsOverlayTitle" style="margin:0;">Analytics Summary</h3>
+        <button id="analyticsOverlayClose" type="button">Close</button>
+      </div>
+      <p class="muted" style="margin:.2rem 0;">Summary across all slides. Data refreshes every few seconds.</p>
+      <div class="analytics-table-wrap">
+        <table class="analytics-table">
+          <thead>
+            <tr>
+              <th scope="col">Slide</th>
+              <th scope="col">Title</th>
+              <th scope="col">Interactions</th>
+              <th scope="col">Submissions</th>
+              <th scope="col">Participants</th>
+              <th scope="col">Avg time</th>
+              <th scope="col">Total time</th>
+              <th scope="col">Interaction mix</th>
+            </tr>
+          </thead>
+          <tbody id="analyticsTableBody">
+            <tr><td colspan="8" class="muted">No analytics yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted" style="margin-top:.6rem;">Need a download? Use “Export CSV” for offline analysis.</p>
+    </div>
+  </div>
+
+<script>
+(function(){
+  const $ = (id) => document.getElementById(id);
+  const chatEl = $('chat');
+  const curEl   = $('cur');
+  const revealEl= $('reveal');
+  const errEl   = $('errorMsg');
+  const prevBtn = $('prevBtn');
+  const nextBtn = $('nextBtn');
+  const applyBtn= $('applyBtn');
+  const resetBtn= $('resetBtn');
+  const annotateToggleBtn = $('annotateToggleBtn');
+  const clearSubmissionAnnotationsBtn = $('clearSubmissionAnnotationsBtn');
+  const liveMirrorEl = $('liveMirror');
+  const applyStatusEl= $('applyStatus');
+  const presetResetBtn = $('presetResetBtn');
+  const presetSetBtn = $('presetSetBtn');
+  const presetButtons = Array.from(document.querySelectorAll('[data-preset-btn]'));
+  const metaTitleEl = $('metaTitle');
+  const metaSubtitleEl = $('metaSubtitle');
+  const metaContextEl = $('metaContext');
+  const metaBoxEl = $('slideMeta');
+  const analyticsMetricsEl = $('analyticsMetrics');
+  const presentationAnalyticsMetricsEl = $('presentationAnalyticsMetrics');
+  const analyticsTitleEl = $('analyticsTitle');
+  const analyticsModeSliderEl = $('analyticsModeSlider');
+  const analyticsModeSlideBtn = $('analyticsModeSlide');
+  const analyticsModePresentationBtn = $('analyticsModePresentation');
+  const analyticsDoneEl = $('analyticsDone');
+  const analyticsInteractionsEl = $('analyticsInteractions');
+  const analyticsTypeBreakdownEl = $('analyticsTypeBreakdown');
+  const analyticsSubmissionsEl = $('analyticsSubmissions');
+  const analyticsParticipantsEl = $('analyticsParticipants');
+  const analyticsAverageTimeEl = $('analyticsAverageTime');
+  const analyticsCurrentOnSlideEl = $('analyticsCurrentOnSlide');
+  const analyticsPresentationInteractionsEl = $('analyticsPresentationInteractions');
+  const analyticsPresentationSubmissionsEl = $('analyticsPresentationSubmissions');
+  const analyticsPresentationParticipantsEl = $('analyticsPresentationParticipants');
+  const analyticsPresentationAverageTimeEl = $('analyticsPresentationAverageTime');
+  const analyticsPresentationTotalTimeEl = $('analyticsPresentationTotalTime');
+  const analyticsUpdatedEl = $('analyticsUpdated');
+  const analyticsEmptyStateEl = $('analyticsEmptyState');
+  const presentationAnalyticsActionsEl = $('presentationAnalyticsActions');
+  const analyticsExportBtn = $('analyticsExportBtn');
+  const analyticsOverlay = $('analyticsOverlay');
+  const analyticsOverlayClose = $('analyticsOverlayClose');
+  const analyticsTableBody = $('analyticsTableBody');
+  const openPresentationBtn = $('openPresentationBtn');
+  const copyAudienceViewBtn = $('copyAudienceViewBtn');
+  const copyAudienceViewStatus = $('copyAudienceViewStatus');
+  const terminateForm = $('terminateForm');
+  const clearSlideSubmissionsBtn = $('clearSlideSubmissionsBtn');
+  const analyticsEnabledEl = $('analyticsEnabled');
+  const presenterBannerEnabledEl = $('presenterBannerEnabled');
+  const audienceUrlBannerEnabledEl = $('audienceUrlBannerEnabled');
+  const qrBannerSelect = $('qrBannerPosition');
+  const audienceCodeEnabledEl = $('audienceCodeEnabled');
+  const audienceCodeValueEl = $('audienceCodeValue');
+  const presenterThemeSelect = $('presenterThemeSelect');
+  const presenterThemeStorageKey = window.__vizsyncPresenterThemeKey || 'vizsync:theme:presenter';
+  const themeRootEl = document.documentElement;
+  let currentEntryCode = '';
+
+  function applyPresenterTheme(value){
+    if (value === 'dark' || value === 'light') {
+      themeRootEl.dataset.theme = value;
+    } else {
+      delete themeRootEl.dataset.theme;
+    }
+    if (presenterThemeSelect) {
+      presenterThemeSelect.value = (value === 'dark' || value === 'light') ? value : 'system';
+    }
+  }
+  function persistPresenterTheme(value){
+    try {
+      if (value === 'dark' || value === 'light') {
+        localStorage.setItem(presenterThemeStorageKey, value);
+      } else {
+        localStorage.removeItem(presenterThemeStorageKey);
+      }
+    } catch (err) { /* noop */ }
+  }
+  function initPresenterThemeControl(){
+    if (!presenterThemeSelect) return;
+    let stored = null;
+    try {
+      stored = localStorage.getItem(presenterThemeStorageKey);
+    } catch (err) {
+      stored = null;
+    }
+    if (stored !== 'dark' && stored !== 'light') {
+      stored = 'light';
+    }
+    applyPresenterTheme(stored);
+    presenterThemeSelect.addEventListener('change', function(){
+      const value = presenterThemeSelect.value;
+      const normalized = (value === 'dark' || value === 'light') ? value : null;
+      applyPresenterTheme(normalized);
+      persistPresenterTheme(normalized);
+    });
+  }
+  initPresenterThemeControl();
+
+  function debounce(fn, wait){
+    let t = null, lastArgs = null, lastThis = null;
+    return function debounced(){
+      lastArgs = arguments; lastThis = this;
+      if (t) clearTimeout(t);
+      t = setTimeout(function(){ t = null; fn.apply(lastThis, lastArgs); }, wait);
+    };
+  }
+  function captureAxisRangesFromGD(gd){
+    const layout = gd?.layout || {};
+    const ranges = {};
+    Object.keys(layout).forEach(function(key){
+      if (!/^([xy]axis)([0-9]+)?$/i.test(key)) return;
+      const axis = layout[key];
+      if (axis && Array.isArray(axis.range)) {
+        ranges[`${key}.range[0]`] = axis.range[0];
+        ranges[`${key}.range[1]`] = axis.range[1];
+      }
+    });
+    return ranges;
+  }
+  function stableStringify(obj){
+    return JSON.stringify(obj, (k, v) => {
+      if (v && typeof v === 'object' && !Array.isArray(v)) {
+        const out = {};
+        Object.keys(v).sort().forEach(key => out[key] = v[key]);
+        return out;
+      }
+      return v;
+    });
+  }
+  function normalizeSelectionValue(value){
+    if (value == null) return null;
+    if (Array.isArray(value)) {
+      if (!value.length) return null;
+      const cleaned = [];
+      const seen = new Set();
+      for (let i=0; i<value.length; i++) {
+        const raw = value[i];
+        const num = typeof raw === 'number' ? raw : Number(raw);
+        if (!Number.isFinite(num) || seen.has(num)) continue;
+        seen.add(num);
+        cleaned.push(num);
+      }
+      cleaned.sort((a, b) => a - b);
+      return cleaned.length ? cleaned : null;
+    }
+    return value;
+  }
+  function selectionsEqual(a, b){
+    if (a === b) return true;
+    const aNull = a == null || (Array.isArray(a) && !a.length);
+    const bNull = b == null || (Array.isArray(b) && !b.length);
+    if (aNull && bNull) return true;
+    if (Array.isArray(a) && Array.isArray(b)) {
+      if (a.length !== b.length) return false;
+      for (let i=0; i<a.length; i++) {
+        if (a[i] !== b[i]) return false;
+      }
+      return true;
+    }
+    return false;
+  }
+  function linkedKeysFromPoints(gd, points){
+    const keys = new Set();
+    if (!gd || !Array.isArray(points)) return keys;
+    const traces = gd.data || [];
+    points.forEach(function(p){
+      if (!p) return;
+      const trace = traces[p.curveNumber];
+      if (!trace) return;
+      if (p.id != null) {
+        keys.add(String(p.id));
+        return;
+      }
+      const ids = Array.isArray(trace.ids) ? trace.ids : null;
+      if (ids && ids[p.pointIndex] != null) {
+        keys.add(String(ids[p.pointIndex]));
+        return;
+      }
+      let row = Array.isArray(p.customdata) ? p.customdata : null;
+      if (!row && Array.isArray(trace.customdata)) {
+        row = trace.customdata[p.pointIndex] || null;
+      }
+      const meta = trace && typeof trace.meta === 'object' ? trace.meta : null;
+      const linkIdx = meta && typeof meta.vs_link_field === 'number' ? meta.vs_link_field : null;
+      if (linkIdx !== null && row && row[linkIdx] !== undefined && row[linkIdx] !== null) {
+        keys.add(String(row[linkIdx]));
+      }
+    });
+    return keys;
+  }
+  function indexesForLinkedKeys(trace, keys){
+    if (!trace || !keys || !keys.size) return null;
+    const matches = [];
+    const seen = new Set();
+    const ids = Array.isArray(trace.ids) ? trace.ids : null;
+    if (ids) {
+      for (let i=0; i<ids.length; i++) {
+        const idVal = ids[i];
+        if (idVal == null) continue;
+        const key = String(idVal);
+        if (keys.has(key)) {
+          matches.push(i);
+          seen.add(i);
+        }
+      }
+    }
+    const meta = trace && typeof trace.meta === 'object' ? trace.meta : null;
+    const linkIdx = meta && typeof meta.vs_link_field === 'number' ? meta.vs_link_field : null;
+    const custom = Array.isArray(trace.customdata) ? trace.customdata : null;
+    if (linkIdx !== null && custom) {
+      for (let i=0; i<custom.length; i++) {
+        if (seen.has(i)) continue;
+        const row = custom[i];
+        if (!row) continue;
+        const raw = row[linkIdx];
+        if (raw == null) continue;
+        const key = String(raw);
+        if (keys.has(key)) {
+          matches.push(i);
+          seen.add(i);
+        }
+      }
+    }
+    return matches.length ? matches : null;
+  }
+  function syncSelectionSnapshot(gd, snapshot){
+    if (!gd) return {};
+    const traces = gd.data || [];
+    const normalized = {};
+    const prev = lastSelectedByTrace || {};
+    for (let i=0; i<traces.length; i++) {
+      const raw = snapshot && Object.prototype.hasOwnProperty.call(snapshot, i) ? snapshot[i] : null;
+      const val = normalizeSelectionValue(raw);
+      const before = Object.prototype.hasOwnProperty.call(prev, i) ? prev[i] : null;
+      if (!selectionsEqual(before, val)) {
+        Plotly.restyle(gd, {selectedpoints: [val]}, [i]);
+      }
+      if (val != null) {
+        normalized[i] = Array.isArray(val) ? val.slice() : val;
+      }
+    }
+    return normalized;
+  }
+  function stateForBroadcast(state){
+    if (!state || typeof state !== 'object') return state;
+    let out = null;
+    try {
+      out = JSON.parse(JSON.stringify(state));
+    } catch (err) {
+      out = Object.assign({}, state);
+    }
+    if (out && typeof out === 'object') delete out.snapshot;
+    return out;
+  }
+  function emptyAnnotations(){
+    return { version: 1, strokes: [] };
+  }
+  function cloneAnnotations(source){
+    if (!source || typeof source !== 'object' || !Array.isArray(source.strokes)) return emptyAnnotations();
+    return {
+      version: 1,
+      strokes: source.strokes.map(function(st){
+        const color = typeof st?.color === 'string' ? st.color : '#ef4444';
+        const width = Number(st?.width) > 0 ? Number(st.width) : 3;
+        const points = Array.isArray(st?.points) ? st.points.map(function(p){
+          return [Number(p?.[0]) || 0, Number(p?.[1]) || 0];
+        }).filter(function(p){ return p[0] >= 0 && p[0] <= 1 && p[1] >= 0 && p[1] <= 1; }) : [];
+        return { color: color, width: width, points: points };
+      }).filter(function(st){ return st.points.length > 0; })
+    };
+  }
+  function applyAnnotationsFromState(statePayload){
+    currentAnnotations = cloneAnnotations(statePayload?.annotations);
+    syncClearSubmissionAnnotationsButton();
+    renderAnnotations();
+  }
+  function ensureAnnotationLayer(){
+    const chartEl = $('chart');
+    if (!chartEl) return;
+    annotationLayer = chartEl.querySelector('.annotation-layer');
+    annotationCanvas = annotationLayer ? annotationLayer.querySelector('canvas') : null;
+    if (!annotationLayer) {
+      annotationLayer = document.createElement('div');
+      annotationLayer.className = 'annotation-layer';
+      annotationCanvas = document.createElement('canvas');
+      annotationLayer.appendChild(annotationCanvas);
+      chartEl.appendChild(annotationLayer);
+      annotationCanvas.addEventListener('pointerdown', onAnnotationPointerDown);
+      annotationCanvas.addEventListener('pointermove', onAnnotationPointerMove);
+      annotationCanvas.addEventListener('pointerup', onAnnotationPointerUp);
+      annotationCanvas.addEventListener('pointercancel', onAnnotationPointerUp);
+    }
+    if (!annotationResizeObserver && window.ResizeObserver) {
+      annotationResizeObserver = new ResizeObserver(function(){
+        resizeAnnotationCanvas();
+      });
+      annotationResizeObserver.observe(chartEl);
+    }
+    resizeAnnotationCanvas();
+    syncAnnotationModeUI();
+  }
+  function resizeAnnotationCanvas(){
+    if (!annotationCanvas || !annotationLayer) return;
+    const rect = annotationLayer.getBoundingClientRect();
+    const width = Math.max(1, Math.floor(rect.width));
+    const height = Math.max(1, Math.floor(rect.height));
+    if (annotationCanvas.width !== width || annotationCanvas.height !== height) {
+      annotationCanvas.width = width;
+      annotationCanvas.height = height;
+    }
+    annotationCtx = annotationCanvas.getContext('2d');
+    renderAnnotations();
+  }
+  function drawAnnotationStroke(stroke){
+    if (!annotationCtx || !stroke || !Array.isArray(stroke.points) || !stroke.points.length) return;
+    const width = annotationCanvas.width || 1;
+    const height = annotationCanvas.height || 1;
+    annotationCtx.save();
+    annotationCtx.strokeStyle = stroke.color || '#ef4444';
+    annotationCtx.lineWidth = Number(stroke.width) > 0 ? Number(stroke.width) : 3;
+    annotationCtx.lineJoin = 'round';
+    annotationCtx.lineCap = 'round';
+    const p0 = stroke.points[0];
+    annotationCtx.beginPath();
+    annotationCtx.moveTo(p0[0] * width, p0[1] * height);
+    for (let i = 1; i < stroke.points.length; i++) {
+      const p = stroke.points[i];
+      annotationCtx.lineTo(p[0] * width, p[1] * height);
+    }
+    if (stroke.points.length === 1) {
+      annotationCtx.lineTo((p0[0] * width) + 0.1, (p0[1] * height) + 0.1);
+    }
+    annotationCtx.stroke();
+    annotationCtx.restore();
+  }
+  function renderAnnotations(){
+    if (!annotationCanvas || !annotationCtx) return;
+    annotationCtx.clearRect(0, 0, annotationCanvas.width, annotationCanvas.height);
+    const strokes = currentAnnotations?.strokes || [];
+    strokes.forEach(drawAnnotationStroke);
+    if (annotationStroke) drawAnnotationStroke(annotationStroke);
+  }
+  function pointerToNormalized(ev){
+    if (!annotationCanvas) return null;
+    const rect = annotationCanvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const x = (ev.clientX - rect.left) / rect.width;
+    const y = (ev.clientY - rect.top) / rect.height;
+    return [Math.max(0, Math.min(1, x)), Math.max(0, Math.min(1, y))];
+  }
+  function onAnnotationPointerDown(ev){
+    if (!annotationMode || !annotationCanvas) return;
+    ev.preventDefault();
+    const pt = pointerToNormalized(ev);
+    if (!pt) return;
+    annotationStroke = { color: '#ef4444', width: 3, points: [pt] };
+    annotationCanvas.setPointerCapture(ev.pointerId);
+    renderAnnotations();
+  }
+  function onAnnotationPointerMove(ev){
+    if (!annotationMode || !annotationStroke) return;
+    ev.preventDefault();
+    const pt = pointerToNormalized(ev);
+    if (!pt) return;
+    annotationStroke.points.push(pt);
+    renderAnnotations();
+  }
+  function onAnnotationPointerUp(ev){
+    if (!annotationMode || !annotationStroke) return;
+    ev.preventDefault();
+    const pt = pointerToNormalized(ev);
+    if (pt) annotationStroke.points.push(pt);
+    if (!currentAnnotations || !Array.isArray(currentAnnotations.strokes)) currentAnnotations = emptyAnnotations();
+    if (annotationStroke.points.length) {
+      currentAnnotations.strokes.push(annotationStroke);
+      clearPendingOnManual();
+      syncClearSubmissionAnnotationsButton();
+      if (liveMirrorEl && liveMirrorEl.checked) liveApply();
+    }
+    annotationStroke = null;
+    try { if (annotationCanvas && annotationCanvas.hasPointerCapture(ev.pointerId)) annotationCanvas.releasePointerCapture(ev.pointerId); } catch (err) { /* noop */ }
+    renderAnnotations();
+  }
+  function syncAnnotationModeUI(){
+    if (annotateToggleBtn) annotateToggleBtn.classList.toggle('annotate-active', annotationMode);
+    if (annotationLayer) annotationLayer.style.pointerEvents = annotationMode ? 'auto' : 'none';
+  }
+  function syncApplyButtonVisibility(){
+    if (!applyBtn) return;
+    const live = !!(liveMirrorEl && liveMirrorEl.checked);
+    applyBtn.hidden = live;
+    applyBtn.disabled = live;
+    applyBtn.style.display = live ? 'none' : '';
+  }
+  function syncAnnotateToggleAvailability(slide){
+    const narrative = !slide || isNarrativeSlide(slide);
+    if (annotateToggleBtn) {
+      annotateToggleBtn.hidden = narrative;
+      annotateToggleBtn.disabled = narrative;
+    }
+    if (narrative && annotationMode) {
+      annotationMode = false;
+      syncAnnotationModeUI();
+    }
+  }
+  function syncClearSubmissionAnnotationsButton(){
+    if (!clearSubmissionAnnotationsBtn) return;
+    const hasAnnotations = !!(currentAnnotations && Array.isArray(currentAnnotations.strokes) && currentAnnotations.strokes.length);
+    clearSubmissionAnnotationsBtn.hidden = !hasAnnotations;
+    clearSubmissionAnnotationsBtn.disabled = !hasAnnotations;
+  }
+  function sanitizeFigureLayout(layout){
+    let cleaned = null;
+    try {
+      cleaned = JSON.parse(JSON.stringify(layout || {}));
+    } catch (err) {
+      cleaned = Object.assign({}, layout || {});
+    }
+    if (cleaned && typeof cleaned === 'object') {
+      delete cleaned.width;
+      delete cleaned.height;
+      cleaned.autosize = true;
+    }
+    return cleaned;
+  }
+
+  function capturePlotlyFigure(gd){
+    if (!gd) return null;
+    try {
+      if (Plotly?.Plots?.graphJson) {
+        const fig = Plotly.Plots.graphJson(gd);
+        if (fig && typeof fig === 'object') {
+          fig.layout = sanitizeFigureLayout(fig.layout);
+        }
+        return fig;
+      }
+    } catch (err) { /* ignore */ }
+    try {
+      return {
+        data: JSON.parse(JSON.stringify(gd.data || [])),
+        layout: sanitizeFigureLayout(gd.layout || {}),
+        config: {},
+      };
+    } catch (err2) {
+      return null;
+    }
+  }
+
+  function runPlotlyCommand(gd, method, args){
+    const cmd = (method || 'update').toLowerCase();
+    const callArgs = Array.isArray(args) ? args : [];
+    try {
+      if (cmd === 'restyle') {
+        Plotly.restyle(gd, callArgs[0] || {}, callArgs[1]);
+      } else if (cmd === 'relayout') {
+        Plotly.relayout(gd, callArgs[0] || {}, callArgs[1]);
+      } else if (cmd === 'animate') {
+        Plotly.animate(gd, callArgs[0] || null, callArgs[1] || {});
+      } else {
+        Plotly.update(gd, callArgs[0] || {}, callArgs[1] || {}, callArgs[2]);
+      }
+    } catch (err) { /* noop */ }
+  }
+
+  function triggerMenuButton(gd, menuIndex, activeIndex){
+    const menu = (gd._fullLayout?.updatemenus || [])[menuIndex];
+    const button = menu?.buttons?.[activeIndex];
+    if (!button) return;
+    runPlotlyCommand(gd, button.method, button.args);
+    if (button.args2) runPlotlyCommand(gd, button.method, button.args2);
+  }
+
+  function triggerSliderStep(gd, sliderIndex, activeIndex){
+    const slider = (gd._fullLayout?.sliders || [])[sliderIndex];
+    const step = slider?.steps?.[activeIndex];
+    if (!step) return;
+    runPlotlyCommand(gd, step.method, step.args);
+    if (step.args2) runPlotlyCommand(gd, step.method, step.args2);
+  }
+
+  function capturePlotlyControls(gd){
+    const layout = gd?.layout || {};
+    const controls = {};
+    if (Array.isArray(layout.updatemenus) && layout.updatemenus.length) {
+      controls.updatemenus = layout.updatemenus.map(menu => ({
+        active: typeof menu?.active === 'number' ? menu.active : null
+      }));
+    }
+    if (Array.isArray(layout.sliders) && layout.sliders.length) {
+      controls.sliders = layout.sliders.map(slider => ({
+        active: typeof slider?.active === 'number' ? slider.active : null
+      }));
+    }
+    if (controls.updatemenus || controls.sliders) return controls;
+    return null;
+  }
+
+  function applyPlotlyControls(gd, controls){
+    if (!gd || !controls) return;
+    const relayout = {};
+    if (Array.isArray(controls.updatemenus)) {
+      controls.updatemenus.forEach(function(menu, idx){
+        if (menu && typeof menu.active === 'number') {
+          relayout[`updatemenus[${idx}].active`] = menu.active;
+          triggerMenuButton(gd, idx, menu.active);
+        }
+      });
+    }
+    if (Array.isArray(controls.sliders)) {
+      controls.sliders.forEach(function(slider, idx){
+        if (slider && typeof slider.active === 'number') {
+          relayout[`sliders[${idx}].active`] = slider.active;
+          triggerSliderStep(gd, idx, slider.active);
+        }
+      });
+    }
+    if (Object.keys(relayout).length) {
+      Plotly.relayout(gd, relayout);
+    }
+  }
+
+  // --- Interactive preview state ---
+  let slides = [];
+  let currentIndex = 0;
+  let currentSlide = null;
+  let serverCurrentIndex = 0;
+  let serverMaxRevealed = 0;
+  let presenterPreviewDetached = false;
+  let plotlyGD = null;
+  let lastRelayout = null;
+  let lastSelectedByTrace = {};
+  let plotlyVisibility = [];
+  let annotationLayer = null;
+  let annotationCanvas = null;
+  let annotationCtx = null;
+  let annotationMode = false;
+  let annotationStroke = null;
+  let annotationResizeObserver = null;
+  let currentAnnotations = { version: 1, strokes: [] };
+  const presenterPresetStates = new Map();
+  const presenterPresetHashes = new Map();
+  let presetButtonsSyncHandle = null;
+  let presetSetMode = false;
+  let presetResetMode = false;
+  const PRESET_SLOTS = ['1','2','3','4'];
+
+  let pendingStateForApply = null;
+
+  let pendingResetForApply = false;
+
+  const SUPPRESS_MS = 200;
+  let suppressUntil = 0;
+  function suppressEventsFor(ms){ suppressUntil = Date.now() + ms; }
+  function eventsSuppressed(){ return Date.now() < suppressUntil; }
+
+  let lastMirrorHash = '';
+  let lastMirrorAt = 0;
+
+  const submissions = [];
+  window._presenter_d3_ctx = null;
+  let analyticsData = [];
+  let analyticsLastFetched = 0;
+  let analyticsFetchTimer = null;
+  let analyticsFetchInFlight = false;
+  let analyticsDisabled = false;
+  let analyticsRefreshQueued = false;
+  let analyticsEnabled = true;
+  let analyticsMode = 'slide';
+
+  const search = new URLSearchParams(location.search);
+  const key = search.get('key') || '';
+  const session = search.get('session') || '';
+  function withSession(path){
+    const u = new URL(path, location.origin);
+    if (session) u.searchParams.set('session', session);
+    return u.pathname + u.search;
+  }
+  function withKeyAndSession(path){
+    const u = new URL(path, location.origin);
+    if (key) u.searchParams.set('key', key);
+    if (session) u.searchParams.set('session', session);
+    return u.pathname + u.search;
+  }
+  function isNarrativeSlide(slide){
+    return !!(slide && (slide.kind === 'title' || slide.kind === 'section' || slide.layout === 'title-only' || slide.layout === 'section-only'));
+  }
+  function updatePresenterSlideStatus(){
+    if (!currentSlide) {
+      curEl.textContent = 'Connecting…';
+      revealEl.textContent = '';
+      return;
+    }
+    const privatePreview = !liveMirrorEl.checked && presenterPreviewDetached;
+    curEl.textContent = (privatePreview ? 'Preview slide ' : 'Slide ')
+      + (currentIndex + 1) + ': ' + (currentSlide.title || '');
+    if (Number.isFinite(serverMaxRevealed)) {
+      revealEl.textContent = '(audience revealed up to ' + (serverMaxRevealed + 1) + ')';
+    } else {
+      revealEl.textContent = '';
+    }
+  }
+  async function copyTextToClipboard(text){
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', 'readonly');
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch (err) {
+      ok = false;
+    }
+    document.body.removeChild(ta);
+    return ok;
+  }
+  function getAudienceViewUrl(){
+    const u = new URL('/audience', location.origin);
+    if (session) u.searchParams.set('session', session);
+    const codeEnabled = audienceCodeEnabledEl ? !!audienceCodeEnabledEl.checked : false;
+    if (codeEnabled && currentEntryCode) u.searchParams.set('aud_code', currentEntryCode);
+    return u.toString();
+  }
+  function renderAudienceCodeState(enabled, code){
+    if (audienceCodeEnabledEl) audienceCodeEnabledEl.checked = !!enabled;
+    currentEntryCode = enabled && code ? code : '';
+    if (!audienceCodeValueEl) return;
+    if (enabled && code) {
+      audienceCodeValueEl.hidden = false;
+      audienceCodeValueEl.textContent = (code || '').toUpperCase();
+    } else {
+      audienceCodeValueEl.hidden = true;
+      audienceCodeValueEl.textContent = '';
+    }
+  }
+  function renderAnalyticsEnabledState(enabled){
+    analyticsEnabled = !!enabled;
+    if (analyticsEnabledEl) analyticsEnabledEl.checked = analyticsEnabled;
+    if (!analyticsEnabled && analyticsOverlay && !analyticsOverlay.hidden) {
+      closeAnalyticsOverlay();
+    }
+    const analyticsCard = $('slideAnalyticsCard');
+    if (analyticsCard) analyticsCard.style.display = analyticsEnabled ? '' : 'none';
+    if (!analyticsEnabled && analyticsFetchTimer) {
+      window.clearInterval(analyticsFetchTimer);
+      analyticsFetchTimer = null;
+    }
+    if (analyticsEnabled && !analyticsFetchTimer && key) {
+      requestAnalyticsRefresh(true);
+      analyticsFetchTimer = window.setInterval(function(){
+        requestAnalyticsRefresh(false);
+      }, 3000);
+    }
+  }
+  async function refreshAnalyticsConfig(){
+    if (!key || !session) return;
+    try {
+      const res = await fetch(withKeyAndSession('/api/analytics/config'));
+      if (!res.ok) return;
+      const j = await res.json();
+      renderAnalyticsEnabledState(!!j.enabled);
+    } catch (err) { /* noop */ }
+  }
+  async function setAnalyticsEnabled(enabled){
+    if (!key || !session) return;
+    try {
+      const res = await fetch(withKeyAndSession('/api/analytics/config'), {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ enabled: !!enabled })
+      });
+      if (!res.ok) throw new Error('Failed');
+      const j = await res.json();
+      renderAnalyticsEnabledState(!!j.enabled);
+    } catch (err) {
+      if (analyticsEnabledEl) analyticsEnabledEl.checked = analyticsEnabled;
+    }
+  }
+  async function refreshAudienceCodeConfig(){
+    if (!key || !session) return;
+    try {
+      const res = await fetch(withKeyAndSession('/api/audience/access/config'));
+      if (!res.ok) return;
+      const j = await res.json();
+      renderAudienceCodeState(!!j.enabled, String(j.code || ''));
+    } catch (err) { /* noop */ }
+  }
+  async function setAudienceCodeEnabled(enabled){
+    if (!key || !session) return;
+    try {
+      const res = await fetch(withKeyAndSession('/api/audience/access/config'), {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ enabled: !!enabled })
+      });
+      if (!res.ok) throw new Error('Failed');
+      const j = await res.json();
+      renderAudienceCodeState(!!j.enabled, String(j.code || ''));
+    } catch (err) {
+      if (audienceCodeEnabledEl) audienceCodeEnabledEl.checked = !enabled;
+    }
+  }
+  function renderPresenterBannerState(enabled){
+    if (presenterBannerEnabledEl) presenterBannerEnabledEl.checked = !!enabled;
+  }
+  async function refreshPresenterBannerConfig(){
+    if (!key || !session) return;
+    try {
+      const res = await fetch(withKeyAndSession('/api/presenter/banner'));
+      if (!res.ok) return;
+      const j = await res.json();
+      renderPresenterBannerState(!!j.enabled);
+    } catch (err) { /* noop */ }
+  }
+  async function setPresenterBannerEnabled(enabled){
+    if (!key || !session) return;
+    try {
+      const res = await fetch(withKeyAndSession('/api/presenter/banner'), {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ enabled: !!enabled })
+      });
+      if (!res.ok) throw new Error('Failed');
+      const j = await res.json();
+      renderPresenterBannerState(!!j.enabled);
+    } catch (err) {
+      if (presenterBannerEnabledEl) presenterBannerEnabledEl.checked = !enabled;
+    }
+  }
+  function renderAudienceUrlBannerState(enabled){
+    if (audienceUrlBannerEnabledEl) audienceUrlBannerEnabledEl.checked = !!enabled;
+  }
+  async function refreshAudienceUrlBannerConfig(){
+    if (!key || !session) return;
+    try {
+      const res = await fetch(withKeyAndSession('/api/presenter/join_banner'));
+      if (!res.ok) return;
+      const j = await res.json();
+      renderAudienceUrlBannerState(!!j.enabled);
+    } catch (err) { /* noop */ }
+  }
+  async function setAudienceUrlBannerEnabled(enabled){
+    if (!key || !session) return;
+    try {
+      const res = await fetch(withKeyAndSession('/api/presenter/join_banner'), {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ enabled: !!enabled })
+      });
+      if (!res.ok) throw new Error('Failed');
+      const j = await res.json();
+      renderAudienceUrlBannerState(!!j.enabled);
+    } catch (err) {
+      if (audienceUrlBannerEnabledEl) audienceUrlBannerEnabledEl.checked = !enabled;
+    }
+  }
+  const QR_POSITIONS = ['none', 'top-left', 'top-right', 'bottom-left', 'bottom-right'];
+  function renderQrBannerPosition(position){
+    const safe = QR_POSITIONS.includes(position) ? position : 'none';
+    if (qrBannerSelect) qrBannerSelect.value = safe;
+  }
+  async function refreshQrBannerConfig(){
+    if (!key || !session) return;
+    try {
+      const res = await fetch(withKeyAndSession('/api/presenter/qr_banner'));
+      if (!res.ok) return;
+      const j = await res.json();
+      renderQrBannerPosition(String(j.position || 'none'));
+    } catch (err) { /* noop */ }
+  }
+  async function setQrBannerPosition(position){
+    if (!key || !session) return;
+    const safe = QR_POSITIONS.includes(position) ? position : 'none';
+    try {
+      const res = await fetch(withKeyAndSession('/api/presenter/qr_banner'), {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ position: safe })
+      });
+      if (!res.ok) throw new Error('Failed');
+      const j = await res.json();
+      renderQrBannerPosition(String(j.position || 'none'));
+    } catch (err) {
+      refreshQrBannerConfig();
+    }
+  }
+  if (!key) {
+    errEl.textContent = 'Missing presenter key. Open /presenter?key=YOUR_KEY';
+    errEl.style.display = 'block';
+  } else if (!session) {
+    errEl.textContent = 'Missing session. Start or rejoin a presentation from Home.';
+    errEl.style.display = 'block';
+  }
+  if (openPresentationBtn) {
+    openPresentationBtn.addEventListener('click', function(){
+      if (!key || !session) return;
+      const url = '/presentation?key=' + encodeURIComponent(key) + '&session=' + encodeURIComponent(session);
+      window.open(url, '_blank', 'noopener');
+    });
+  }
+  if (copyAudienceViewBtn) {
+    copyAudienceViewBtn.addEventListener('click', async function(){
+      if (!session) return;
+      const url = getAudienceViewUrl();
+      try {
+        const ok = await copyTextToClipboard(url);
+        if (copyAudienceViewStatus) {
+          copyAudienceViewStatus.textContent = ok
+            ? 'Audience URL copied. Paste it in an incognito window.'
+            : 'Copy failed. Share this URL in an incognito window: ' + url;
+        }
+      } catch (err) {
+        if (copyAudienceViewStatus) {
+          copyAudienceViewStatus.textContent = 'Copy failed. Share this URL in an incognito window: ' + url;
+        }
+      }
+      window.setTimeout(function(){
+        if (copyAudienceViewStatus) copyAudienceViewStatus.textContent = '';
+      }, 6000);
+    });
+  }
+  if (terminateForm) {
+    terminateForm.action = withKeyAndSession('/api/presentation/terminate');
+    terminateForm.addEventListener('submit', function(ev){
+      const ok = window.confirm('Are you sure you want to terminate this presentation? Export analytics first if you need them.');
+      if (!ok) ev.preventDefault();
+    });
+  }
+  if (audienceCodeEnabledEl) {
+    audienceCodeEnabledEl.addEventListener('change', function(){
+      setAudienceCodeEnabled(!!audienceCodeEnabledEl.checked);
+    });
+  }
+  if (presenterBannerEnabledEl) {
+    presenterBannerEnabledEl.addEventListener('change', function(){
+      setPresenterBannerEnabled(!!presenterBannerEnabledEl.checked);
+    });
+  }
+  if (audienceUrlBannerEnabledEl) {
+    audienceUrlBannerEnabledEl.addEventListener('change', function(){
+      setAudienceUrlBannerEnabled(!!audienceUrlBannerEnabledEl.checked);
+    });
+  }
+  if (qrBannerSelect) {
+    qrBannerSelect.addEventListener('change', function(){
+      setQrBannerPosition(qrBannerSelect.value || 'none');
+    });
+  }
+  if (analyticsEnabledEl) {
+    analyticsEnabledEl.addEventListener('change', function(){
+      setAnalyticsEnabled(!!analyticsEnabledEl.checked);
+    });
+  }
+
+  function escapeHtml(text){
+    if (text == null) return '';
+    return text.replace(/[&<>"']/g, function(ch){
+      return ({
+        "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+      })[ch] || ch;
+    });
+  }
+  function formatSubmissionAge(ts){
+    const num = Number(ts);
+    if (!Number.isFinite(num) || num <= 0) return '';
+    const nowSec = Date.now() / 1000;
+    const minutes = Math.max(0, Math.floor((nowSec - num) / 60));
+    return `${minutes} min ago`;
+  }
+  function hashString(value){
+    let h = 2166136261;
+    const s = String(value || '');
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+  function stateMetrics(state){
+    const payload = state && typeof state === 'object' ? state : {};
+    const vis = Array.isArray(payload?.restyle?.visible) ? payload.restyle.visible : [];
+    const visOn = vis.length ? vis.filter(v => v !== false && v !== 'legendonly').length / vis.length : 0.5;
+    const selCount = payload?.selectedpoints && typeof payload.selectedpoints === 'object'
+      ? Object.values(payload.selectedpoints).reduce(function(acc, arr){
+          return acc + (Array.isArray(arr) ? arr.length : 0);
+        }, 0)
+      : 0;
+    const relayoutKeys = payload?.relayout && typeof payload.relayout === 'object' ? Object.keys(payload.relayout).length : 0;
+    const annotations = Array.isArray(payload?.annotations?.strokes) ? payload.annotations.strokes.length : 0;
+    const filterX = Number(payload?.filter?.xmin);
+    return {
+      zoom: Math.min(1, relayoutKeys / 8),
+      selection: Math.min(1, selCount / 20),
+      visible: Math.max(0, Math.min(1, visOn)),
+      annotations: Math.min(1, annotations / 10),
+      filter: Number.isFinite(filterX) ? Math.max(0, Math.min(1, (filterX + 10) / 20)) : 0.5
+    };
+  }
+  function thumbnailSVGForState(state){
+    const m = stateMetrics(state);
+    const seed = hashString(JSON.stringify(state || {}));
+    const hue = seed % 360;
+    const heights = [
+      4 + Math.round(m.zoom * 18),
+      4 + Math.round(m.selection * 18),
+      4 + Math.round(m.visible * 18),
+      4 + Math.round(m.annotations * 18),
+      4 + Math.round(m.filter * 18),
+    ];
+    const bars = heights.map(function(h, i){
+      const x = 5 + (i * 7);
+      const y = 26 - h;
+      return `<rect x="${x}" y="${y}" width="5" height="${h}" rx="1.2" fill="hsl(${(hue + i * 14) % 360} 70% 50%)"></rect>`;
+    }).join('');
+    return `<svg viewBox="0 0 44 30" aria-hidden="true" focusable="false">
+      <rect x="0.5" y="0.5" width="43" height="29" rx="4" fill="hsl(${hue} 45% 97%)" stroke="hsl(${hue} 30% 78%)"></rect>
+      ${bars}
+    </svg>`;
+  }
+
+  function updateMetaBox(slide){
+    if (!metaBoxEl) return;
+    if (!slide) {
+      metaTitleEl.textContent = 'No slide selected';
+      metaSubtitleEl.textContent = '';
+      metaSubtitleEl.style.display = 'none';
+      metaContextEl.hidden = true;
+      metaContextEl.innerHTML = '';
+      return;
+    }
+    metaTitleEl.textContent = slide.title || 'Untitled slide';
+    if (slide.subtitle) {
+      metaSubtitleEl.textContent = slide.subtitle;
+      metaSubtitleEl.style.display = '';
+    } else {
+      metaSubtitleEl.textContent = '';
+      metaSubtitleEl.style.display = 'none';
+    }
+    if (slide.context_html) {
+      metaContextEl.innerHTML = slide.context_html;
+      metaContextEl.hidden = false;
+    } else {
+      metaContextEl.innerHTML = '<em>No presenter notes for this slide.</em>';
+      metaContextEl.hidden = false;
+    }
+  }
+
+  function renderTitleOnly(slide){
+    const el = $('chart');
+    const title = escapeHtml(slide?.title || 'Slide');
+    const subtitle = escapeHtml(slide?.subtitle || '');
+    const author = escapeHtml(slide?.payload?.author || '');
+    const isSection = slide?.kind === 'section' || slide?.layout === 'section-only';
+    const variantClass = isSection ? 'narrative-section' : 'narrative-title';
+    el.innerHTML = `
+      <div class="title-only ${variantClass}">
+        <div class="title-only__content">
+          <h2>${title}</h2>
+          ${subtitle ? `<p>${subtitle}</p>` : ''}
+          ${author ? `<p class="muted" style="margin-top:.6rem;">By ${author}</p>` : ''}
+        </div>
+      </div>
+    `;
+  }
+
+  let ws;
+  try {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    ws = new WebSocket(`${proto}://${location.host}/ws/presenter?key=${encodeURIComponent(key)}&session=${encodeURIComponent(session)}`);
+  } catch (e) {
+    errEl.textContent = 'Unable to open WebSocket. Check server logs.';
+    errEl.style.display = 'block';
+    return;
+  }
+
+  async function navigatePresenter(delta){
+    if (!Array.isArray(slides) || !slides.length) return;
+    if (liveMirrorEl.checked) {
+      presenterPreviewDetached = false;
+      if (delta < 0) {
+        await fetch(withKeyAndSession('/api/slide/current/prev'), {method:'POST'});
+      } else if (delta > 0) {
+        await fetch(withKeyAndSession('/api/slide/current/next'), {method:'POST'});
+      }
+      return;
+    }
+    const next = Math.max(0, Math.min((slides.length - 1), currentIndex + delta));
+    if (next === currentIndex) return;
+    currentIndex = next;
+    currentSlide = slides[next] || null;
+    presenterPreviewDetached = true;
+    clearPendingOnManual();
+    renderSlide(currentSlide);
+    refreshChat();
+    setPresenterNavButtons();
+    updatePresenterSlideStatus();
+  }
+  prevBtn.onclick = async function(){ await navigatePresenter(-1); };
+  nextBtn.onclick = async function(){ await navigatePresenter(1); };
+
+  function navTypingTarget(node){
+    if (!node) return false;
+    if (node.isContentEditable) return true;
+    const tag = (node.tagName || '').toUpperCase();
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+  }
+  const NEXT_KEYS = new Set(['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Spacebar']);
+  const PREV_KEYS = new Set(['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace']);
+  document.addEventListener('keydown', function(ev){
+    if (navTypingTarget(ev.target)) return;
+    if (NEXT_KEYS.has(ev.key)) {
+      ev.preventDefault();
+      navigatePresenter(1);
+    } else if (PREV_KEYS.has(ev.key)) {
+      ev.preventDefault();
+      navigatePresenter(-1);
+    }
+  });
+
+  const liveApply = debounce(async function(){
+    if (!liveMirrorEl.checked || !currentSlide) return;
+    if (eventsSuppressed()) return;
+
+    const rawState = pendingResetForApply
+      ? null
+      : (pendingStateForApply ?? collectStateForCurrent({ includeFigure: false }));
+    const state = stateForBroadcast(rawState);
+    const now = Date.now();
+    const hash = stableStringify({ slide_id: currentSlide.id, state });
+    if (hash === lastMirrorHash && now - lastMirrorAt < 1000) return;
+    lastMirrorHash = hash; lastMirrorAt = now;
+
+    applyStatusEl.textContent = 'Mirroring…';
+    try{
+      const res = await fetch(withKeyAndSession('/api/presenter/apply'), {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ slide_id: currentSlide.id, state: state })
+      });
+      applyStatusEl.textContent = res.ok ? 'Mirrored' : 'Mirror error';
+    }catch(e){
+      applyStatusEl.textContent = 'Mirror error';
+    }
+    setTimeout(function(){ if (applyStatusEl.textContent.startsWith('Mirror')) applyStatusEl.textContent=''; }, 600);
+  }, 120);
+
+  applyBtn.onclick = async function(){
+    if (!currentSlide) return;
+    const rawState = pendingResetForApply
+      ? null
+      : (pendingStateForApply ?? collectStateForCurrent({ includeFigure: false }));
+    const state = stateForBroadcast(rawState);
+    applyStatusEl.textContent = 'Applying...';
+    const res = await fetch(withKeyAndSession('/api/presenter/apply'), {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ slide_id: currentSlide.id, state: state })
+    });
+    if (!res.ok) {
+      const txt = await res.text().catch(()=> '');
+      console.warn('apply error', res.status, txt);
+    }
+    applyStatusEl.textContent = res.ok ? 'Applied' : 'Error';
+    pendingResetForApply = false;
+    pendingStateForApply = null;
+    setTimeout(function(){ applyStatusEl.textContent = ''; }, 1200);
+  };
+
+  resetBtn.onclick = async function(){
+    try {
+      const j = await (await fetch(withKeyAndSession('/api/slide/current'))).json();
+      currentIndex = j.index;
+      currentSlide = j.slide;
+
+      lastRelayout = null; lastSelectedByTrace = {}; plotlyVisibility = [];
+      pendingStateForApply = null;
+
+      renderSlide(currentSlide);
+      pendingResetForApply = true;
+
+      if (liveMirrorEl.checked && currentSlide) {
+        applyStatusEl.textContent = 'Mirroring…';
+        try {
+          const res = await fetch(withKeyAndSession('/api/presenter/apply'), {
+            method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body: JSON.stringify({ slide_id: currentSlide.id, state: null })
+          });
+          applyStatusEl.textContent = res.ok ? 'Mirrored' : 'Mirror error';
+        } catch (e) {
+          applyStatusEl.textContent = 'Mirror error';
+        }
+        setTimeout(function(){ if (applyStatusEl.textContent.startsWith('Mirror')) applyStatusEl.textContent=''; }, 600);
+      } else {
+        applyStatusEl.textContent = 'Preview reset (pending)';
+        setTimeout(function(){ applyStatusEl.textContent=''; }, 900);
+      }
+    } catch (e) {
+      console.warn('Presenter reset local failed', e);
+    }
+  };
+
+  liveMirrorEl.addEventListener('change', function(){
+    syncApplyButtonVisibility();
+    if (liveMirrorEl.checked && currentSlide) {
+      (async function(){
+        if (presenterPreviewDetached) {
+          try {
+            await fetch(withKeyAndSession('/api/slide/current/set'), {
+              method: 'POST',
+              headers: {'Content-Type':'application/json'},
+              body: JSON.stringify({ index: currentIndex, reveal: true })
+            });
+            presenterPreviewDetached = false;
+          } catch (e) { /* noop */ }
+        }
+        const rawState = pendingResetForApply
+          ? null
+          : (pendingStateForApply ?? collectStateForCurrent({ includeFigure: false }));
+        const state = stateForBroadcast(rawState);
+        lastMirrorHash = '';
+        applyStatusEl.textContent = 'Mirroring…';
+        try{
+          const res = await fetch(withKeyAndSession('/api/presenter/apply'), {
+            method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body: JSON.stringify({ slide_id: currentSlide.id, state: state })
+          });
+          applyStatusEl.textContent = res.ok ? 'Mirrored' : ('Mirror error (' + res.status + ')');
+        }catch(e){
+          applyStatusEl.textContent = 'Mirror error';
+        }
+        setTimeout(function(){ if (applyStatusEl.textContent.startsWith('Mirror')) applyStatusEl.textContent=''; }, 600);
+      })();
+    }
+  });
+  syncApplyButtonVisibility();
+
+  async function refreshCurrent(){
+    const prevSlideId = currentSlide?.id || null;
+    const j = await (await fetch(withKeyAndSession('/api/slide/current'))).json();
+    serverCurrentIndex = Number(j.index) || 0;
+    if (typeof j.max_revealed === 'number') {
+      serverMaxRevealed = Number(j.max_revealed);
+    }
+    if (liveMirrorEl.checked || !presenterPreviewDetached) {
+      currentIndex = serverCurrentIndex;
+      currentSlide = j.slide;
+      presenterPreviewDetached = false;
+      const presets = j.presenter_presets || {};
+      if (currentSlide?.id) {
+        setPresenterPresetsForSlide(currentSlide.id, presets);
+      }
+      const defaultState = j.presenter_default_state || presets?.['1'] || null;
+      const appliedState = j.presentation_state || defaultState || null;
+      renderSlide(currentSlide, appliedState);
+      const slideChanged = !!currentSlide?.id && currentSlide.id !== prevSlideId;
+      if (slideChanged && defaultState && !j.presentation_state) {
+        pendingStateForApply = cloneStatePayload(defaultState);
+        pendingResetForApply = false;
+        if (liveMirrorEl.checked) {
+          await pushStateToPresentation(pendingStateForApply);
+        }
+      }
+      refreshChat();
+    }
+    updatePresenterSlideStatus();
+    if (typeof j.max_revealed === 'number') {
+      revealEl.textContent = '(audience revealed up to ' + (j.max_revealed + 1) + ')';
+    }
+    setPresenterNavButtons();
+  }
+
+  function addChatItem(item){
+    if (!currentSlide || item.slide_id !== currentSlide.id) return;
+    const div = document.createElement('div');
+    div.className = 'msg';
+    div.title = 'Click to preview (and mirror if enabled)';
+    const thumbBtn = document.createElement('button');
+    thumbBtn.type = 'button';
+    thumbBtn.className = 'submission-thumb';
+    thumbBtn.title = 'Preview this submission';
+    const snapshot = item?.state?.snapshot;
+    if (typeof snapshot === 'string' && snapshot.startsWith('data:image/')) {
+      const img = document.createElement('img');
+      img.src = snapshot;
+      img.alt = 'Submission snapshot';
+      img.loading = 'lazy';
+      thumbBtn.appendChild(img);
+    } else {
+      thumbBtn.innerHTML = thumbnailSVGForState(item.state || null);
+    }
+    thumbBtn.addEventListener('click', function(ev){
+      ev.stopPropagation();
+      previewSubmission(item);
+    });
+    div.appendChild(thumbBtn);
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    const nameRow = document.createElement('div');
+    nameRow.className = 'meta-row';
+    const nameSpan = document.createElement('span');
+    nameSpan.className = 'uid';
+    nameSpan.textContent = item.user_id || 'anon';
+    nameRow.appendChild(nameSpan);
+    meta.appendChild(nameRow);
+    const timeLabel = formatSubmissionAge(item.ts);
+    if (timeLabel) {
+      const timeRow = document.createElement('div');
+      timeRow.className = 'meta-row';
+      const timeSpan = document.createElement('span');
+      timeSpan.className = 'muted';
+      timeSpan.textContent = timeLabel;
+      timeRow.appendChild(timeSpan);
+      meta.appendChild(timeRow);
+    }
+    const delRow = document.createElement('div');
+    delRow.className = 'meta-row';
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'delete-btn';
+    delBtn.textContent = 'Delete';
+    delBtn.addEventListener('click', function(ev){
+      ev.stopPropagation();
+      deleteSubmission(item.submission_id);
+    });
+    delRow.appendChild(delBtn);
+    meta.appendChild(delRow);
+    div.appendChild(meta);
+    div.onclick = function(){ previewSubmission(item); };
+    chatEl.prepend(div);
+    chatEl.scrollTop = 0;
+  }
+  function refreshChat(){
+    chatEl.innerHTML = '';
+    if (!currentSlide) return;
+    submissions
+      .filter(function(s){ return s.slide_id === currentSlide.id; })
+      .sort(function(a, b){
+        const at = Number(a?.ts) || 0;
+        const bt = Number(b?.ts) || 0;
+        return bt - at;
+      })
+      .forEach(addChatItem);
+  }
+
+  function removeSubmissionById(submissionId){
+    const idx = submissions.findIndex(it => it.submission_id === submissionId);
+    if (idx !== -1) {
+      submissions.splice(idx, 1);
+      refreshChat();
+    }
+  }
+  function clearSubmissionsForSlide(slideId){
+    if (!slideId) return;
+    for (let i = submissions.length - 1; i >= 0; i--) {
+      if (submissions[i] && submissions[i].slide_id === slideId) {
+        submissions.splice(i, 1);
+      }
+    }
+    refreshChat();
+  }
+
+  async function deleteSubmission(submissionId){
+    if (!submissionId || !key) return;
+    try {
+      const res = await fetch(withKeyAndSession(`/api/submit/${submissionId}`), { method: 'DELETE' });
+      if (!res.ok) {
+        const txt = await res.text().catch(() => '');
+        throw new Error(txt || 'Delete failed');
+      }
+      removeSubmissionById(submissionId);
+    } catch (err) {
+      console.error('Delete submission failed', err);
+      alert('Unable to delete this submission right now.');
+    }
+  }
+
+  async function pushStateToPresentation(statePayload){
+    if (!currentSlide) return false;
+    const outboundState = statePayload == null ? null : stateForBroadcast(statePayload);
+    try {
+      applyStatusEl.textContent = 'Mirroring…';
+      const res = await fetch(withKeyAndSession('/api/presenter/apply'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slide_id: currentSlide.id, state: outboundState })
+      });
+      applyStatusEl.textContent = res.ok ? 'Mirrored' : 'Mirror error';
+      setTimeout(function(){ if (applyStatusEl.textContent.startsWith('Mirror')) applyStatusEl.textContent=''; }, 600);
+      return res.ok;
+    } catch (err) {
+      applyStatusEl.textContent = 'Mirror error';
+      setTimeout(function(){ if (applyStatusEl.textContent.startsWith('Mirror')) applyStatusEl.textContent=''; }, 600);
+      return false;
+    }
+  }
+
+  async function previewSubmission(item){
+    if (!currentSlide || item.slide_id !== currentSlide.id) return;
+    const payload = item.state || null;
+    applyStateToPreview(item.slide_id, payload, !payload);
+    pendingStateForApply = payload;
+    pendingResetForApply = false;
+    if (liveMirrorEl.checked) {
+      await pushStateToPresentation(payload);
+    }
+  }
+
+  function applyStateToPreview(slideId, statePayload, isReset){
+    if (!currentSlide || currentSlide.id !== slideId) return;
+    suppressEventsFor(SUPPRESS_MS);
+    if (isReset) { renderSlide(currentSlide); schedulePresetButtonSync(); return; }
+    if (!statePayload) return;
+
+    if (statePayload.figure || statePayload.data) {
+      renderSlide(currentSlide, statePayload);
+      return;
+    }
+
+    if (currentSlide.kind === 'plotly' && plotlyGD) {
+      if (statePayload.relayout) Plotly.relayout(plotlyGD, statePayload.relayout);
+      if (statePayload.restyle && Array.isArray(statePayload.restyle.visible)) {
+        const vis = statePayload.restyle.visible;
+        for (let i=0; i<vis.length; i++) Plotly.restyle(plotlyGD, {visible: vis[i]}, [i]);
+      }
+      if (statePayload.selectedpoints) {
+        lastSelectedByTrace = syncSelectionSnapshot(plotlyGD, statePayload.selectedpoints);
+      }
+      if (statePayload.controls) {
+        applyPlotlyControls(plotlyGD, statePayload.controls);
+      }
+      applyAnnotationsFromState(statePayload);
+    } else if (currentSlide.kind === 'd3' && window._presenter_d3_ctx && statePayload) {
+      const ctx = window._presenter_d3_ctx;
+      if (statePayload.d3?.x_domain && statePayload.d3?.y_domain) {
+        ctx.x.domain(statePayload.d3.x_domain);
+        ctx.y.domain(statePayload.d3.y_domain);
+        ctx.axX.call(d3.axisBottom(ctx.x));
+        ctx.axY.call(d3.axisLeft(ctx.y));
+        ctx.pts.attr('cx', d => ctx.x(d.x)).attr('cy', d => ctx.y(d.y));
+        ctx.domains = { x: ctx.x.domain().slice(), y: ctx.y.domain().slice() };
+      }
+      if (statePayload.filter) {
+        const xmin = +statePayload.filter.xmin || (ctx.meta && typeof ctx.meta.filter_default === 'number' ? ctx.meta.filter_default : 0);
+        ctx.pts.attr('visibility', d => d.x >= xmin ? 'visible' : 'hidden');
+        ctx.filter = { xmin: xmin };
+        const xminEl = document.getElementById('p_xmin');
+        if (xminEl) xminEl.value = String(xmin);
+      }
+      applyAnnotationsFromState(statePayload);
+    } else {
+      renderSlide(currentSlide, statePayload);
+    }
+    schedulePresetButtonSync();
+  }
+
+  function clearPendingOnManual(){
+    pendingStateForApply = null;
+    pendingResetForApply = false;
+    schedulePresetButtonSync();
+  }
+  if (clearSubmissionAnnotationsBtn) {
+    clearSubmissionAnnotationsBtn.addEventListener('click', function(){
+      if (!currentAnnotations?.strokes?.length) return;
+      currentAnnotations = emptyAnnotations();
+      syncClearSubmissionAnnotationsButton();
+      renderAnnotations();
+      if (pendingStateForApply && typeof pendingStateForApply === 'object') {
+        const next = JSON.parse(JSON.stringify(pendingStateForApply));
+        delete next.annotations;
+        pendingStateForApply = next;
+      } else {
+        clearPendingOnManual();
+      }
+      if (liveMirrorEl && liveMirrorEl.checked) liveApply();
+    });
+  }
+  if (annotateToggleBtn) {
+    annotateToggleBtn.addEventListener('click', function(){
+      annotationMode = !annotationMode;
+      syncAnnotationModeUI();
+    });
+  }
+  if (presetSetBtn) {
+    presetSetBtn.addEventListener('click', function(){
+      if (!currentSlide || !supportsDefaultView(currentSlide)) return;
+      presetSetMode = !presetSetMode;
+      if (!presetSetMode) {
+        presetResetMode = false;
+      }
+      schedulePresetButtonSync();
+    });
+  }
+  if (presetResetBtn) {
+    presetResetBtn.addEventListener('click', function(){
+      if (!currentSlide || !supportsDefaultView(currentSlide) || !presetSetMode) return;
+      presetResetMode = !presetResetMode;
+      schedulePresetButtonSync();
+    });
+  }
+  if (presetButtons.length) {
+    presetButtons.forEach(function(btn){
+      btn.addEventListener('click', function(){
+        if (!currentSlide || !supportsDefaultView(currentSlide)) return;
+        const slot = btn.getAttribute('data-preset');
+        if (!slot) return;
+        if (presetResetMode) {
+          removePresetSlot(slot);
+        } else if (presetSetMode) {
+          savePresetSlot(slot);
+        } else {
+          applyPresetSlot(slot);
+        }
+      });
+    });
+  }
+  function setPresenterNavButtons(){
+    const total = Array.isArray(slides) ? slides.length : 0;
+    if (!total || currentIndex == null || Number.isNaN(Number(currentIndex))) {
+      prevBtn.disabled = true;
+      nextBtn.disabled = true;
+      return;
+    }
+    prevBtn.disabled = currentIndex <= 0;
+    nextBtn.disabled = currentIndex >= (total - 1);
+  }
+
+  ws.onmessage = function(ev){
+    var msg;
+    try { msg = JSON.parse(ev.data); } catch(e){ return; }
+    if (msg.type === 'hello') {
+      (msg.queue || []).forEach(function(it){ submissions.push(it); });
+      serverCurrentIndex = Number(msg.current_index) || 0;
+      if (typeof msg.max_revealed === 'number') {
+        serverMaxRevealed = Number(msg.max_revealed);
+        revealEl.textContent = '(audience revealed up to ' + (msg.max_revealed + 1) + ')';
+      }
+      setPresenterNavButtons();
+      refreshAudienceCodeConfig();
+      refreshPresenterBannerConfig();
+      refreshAudienceUrlBannerConfig();
+      refreshQrBannerConfig();
+      renderAnalyticsEnabledState(msg.analytics_enabled !== false);
+      refreshAnalyticsConfig();
+      requestAnalyticsRefresh(true);
+      bootstrapPreview();
+    } else if (msg.type === 'audience_access_update') {
+      renderAudienceCodeState(!!msg.enabled, String(msg.code || ''));
+    } else if (msg.type === 'analytics_config_update') {
+      renderAnalyticsEnabledState(!!msg.enabled);
+    } else if (msg.type === 'presenter_banner_update') {
+      renderPresenterBannerState(msg.enabled !== false);
+    } else if (msg.type === 'audience_url_banner_update') {
+      renderAudienceUrlBannerState(msg.enabled !== false);
+    } else if (msg.type === 'qr_banner_update') {
+      renderQrBannerPosition(String(msg.position || 'none'));
+    } else if (msg.type === 'queue_new' && msg.item) {
+      submissions.push(msg.item);
+      addChatItem(msg.item);
+      requestAnalyticsRefresh(false);
+    } else if (msg.type === 'queue_delete' && msg.submission_id) {
+      removeSubmissionById(msg.submission_id);
+      requestAnalyticsRefresh(false);
+    } else if (msg.type === 'queue_clear_slide' && msg.slide_id) {
+      clearSubmissionsForSlide(msg.slide_id);
+      requestAnalyticsRefresh(false);
+    } else if (msg.type === 'slide_change') {
+      if (typeof msg.index === 'number') serverCurrentIndex = Number(msg.index);
+      if (typeof msg.max_revealed === 'number') serverMaxRevealed = Number(msg.max_revealed);
+      if (!liveMirrorEl.checked && presenterPreviewDetached) {
+        updatePresenterSlideStatus();
+      } else {
+        refreshCurrent();
+      }
+      requestAnalyticsRefresh(false);
+    } else if (msg.type === 'state_update') {
+      applyStateToPreview(msg.slide_id, msg.state || null, !!msg.reset);
+      pendingStateForApply = null;
+      pendingResetForApply = false;
+      requestAnalyticsRefresh(false);
+    } else if (msg.type === 'presenter_default_update' && msg.slide_id) {
+      setPresenterPresetsForSlide(msg.slide_id, msg.presets || {});
+    } else if (msg.type === 'presentation_terminated') {
+      location.href = '/';
+    }
+  };
+
+  async function bootstrapPreview(){
+    slides = await (await fetch(withKeyAndSession('/api/slides'))).json();
+    setPresenterNavButtons();
+    await refreshCurrent();
+  }
+
+  function normalizeVisibility(value){
+    if (value === 'legendonly') return 'legendonly';
+    if (value === false) return false;
+    return true;
+  }
+
+  function renderControls(slide){
+    const kind = slide?.kind;
+    const meta = slide?.payload?.meta || {};
+    const ctr = $('controls');
+    ctr.innerHTML = '';
+
+    if (kind === 'plotly' && slide?.payload?.controls?.trace_labels) {
+      const labels = slide.payload.controls.trace_labels;
+      const wrap = document.createElement('div');
+      wrap.className = 'bar';
+      const lead = document.createElement('span');
+      lead.className = 'muted';
+      lead.textContent = 'Series:';
+      wrap.appendChild(lead);
+
+      labels.forEach(function(label, idx){
+        const chip = document.createElement('label');
+        chip.className = 'chip';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = true;
+        cb.addEventListener('change', function(e){
+          plotlyVisibility[idx] = !!e.target.checked;
+          if (plotlyGD) Plotly.restyle(plotlyGD, {visible: !!e.target.checked}, [idx]);
+          clearPendingOnManual();
+          liveApply();
+        });
+        chip.appendChild(cb);
+        chip.appendChild(document.createTextNode(' ' + label));
+        wrap.appendChild(chip);
+      });
+      ctr.appendChild(wrap);
+
+      const clearBtn = document.createElement('button');
+      clearBtn.textContent = 'Clear Selection';
+      clearBtn.onclick = function(){
+        lastSelectedByTrace = {};
+        if (plotlyGD) {
+          const traceCount = (plotlyGD.data || []).length;
+          for (let i=0; i<traceCount; i++) {
+            Plotly.restyle(plotlyGD, {selectedpoints: [null]}, [i]);
+          }
+          clearPendingOnManual();
+          liveApply();
+        }
+      };
+      ctr.appendChild(clearBtn);
+    }
+
+    if (kind === 'd3') {
+      const chip = document.createElement('label');
+      chip.className = 'chip';
+      const defaultVal = typeof meta.filter_default === 'number' ? meta.filter_default : 0;
+      const label = meta.filter_label || 'Filter X ≥';
+      chip.innerHTML = `${label} <input id="p_xmin" type="number" value="${defaultVal}" step="0.1" style="width:6rem">`;
+      ctr.appendChild(chip);
+
+      const rz = document.createElement('button');
+      rz.id = 'p_resetZoomBtn';
+      rz.type = 'button';
+      rz.textContent = 'Reset zoom';
+      ctr.appendChild(rz);
+
+      setTimeout(function(){
+        const xminEl = document.getElementById('p_xmin');
+        const rzBtn = document.getElementById('p_resetZoomBtn');
+        if (xminEl) xminEl.addEventListener('input', function(e){
+          if(!window._presenter_d3_ctx) return;
+          const xmin = +e.target.value;
+          window._presenter_d3_ctx.pts.attr('visibility', function(d){ return d.x >= xmin ? 'visible' : 'hidden'; });
+          window._presenter_d3_ctx.filter = { xmin: xmin };
+          clearPendingOnManual();
+          liveApply();
+        });
+        if (rzBtn) rzBtn.onclick = function(){
+          if(!window._presenter_d3_ctx) return;
+          const ctx = window._presenter_d3_ctx;
+          suppressEventsFor(SUPPRESS_MS);
+          d3.select(ctx.svg).transition().duration(200).call(ctx.zoom.transform, d3.zoomIdentity);
+          clearPendingOnManual();
+        };
+      }, 0);
+    }
+  }
+
+  function humanizeInteractionLabel(label){
+    if (!label) return 'other';
+    const parts = String(label).split(':');
+    if (parts.length === 1) return parts[0].replace(/[_-]/g, ' ');
+    const suffix = parts.pop();
+    const prefix = parts.join(' ');
+    return `${prefix} ${suffix}`.replace(/[_-]/g, ' ').trim();
+  }
+  function formatInteractionBreakdown(map, limit){
+    if (!map) return '';
+    const entries = Object.entries(map).filter(([, count]) => count > 0).sort((a, b) => (b[1] || 0) - (a[1] || 0));
+    if (!entries.length) return '';
+    const maxItems = limit || entries.length;
+    return entries.slice(0, maxItems).map(([label, count]) => `${humanizeInteractionLabel(label)} (${count})`).join(', ');
+  }
+  function formatDuration(ms){
+    const value = Number(ms) || 0;
+    if (value <= 0) return '0s';
+    const totalSeconds = Math.round(value / 1000);
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    if (minutes) {
+      return `${minutes}m ${seconds.toString().padStart(2, '0')}s`;
+    }
+    return `${seconds}s`;
+  }
+  function applyDoneColor(donePct){
+    if (!analyticsDoneEl) return;
+    analyticsDoneEl.classList.remove('done-state-red', 'done-state-yellow', 'done-state-green');
+    const pct = Number(donePct) || 0;
+    const notDonePct = Math.max(0, 100 - pct);
+    if (pct >= 100) {
+      analyticsDoneEl.classList.add('done-state-green');
+      return;
+    }
+    if (notDonePct <= 50) {
+      analyticsDoneEl.classList.add('done-state-red');
+      return;
+    }
+    if (notDonePct <= 99) {
+      analyticsDoneEl.classList.add('done-state-yellow');
+      return;
+    }
+    analyticsDoneEl.classList.add('done-state-red');
+  }
+  function buildPresentationAnalytics(rows){
+    const list = Array.isArray(rows) ? rows : [];
+    const totals = {
+      interaction_count: 0,
+      submission_count: 0,
+      interacting_participants: 0,
+      total_time_ms: 0,
+      interaction_types: {},
+      slide_count: list.length,
+    };
+    list.forEach(function(row){
+      if (!row) return;
+      totals.interaction_count += Number(row.interaction_count || 0);
+      totals.submission_count += Number(row.submission_count || 0);
+      totals.interacting_participants += Number(row.unique_interactors || 0);
+      totals.total_time_ms += Number(row.total_time_ms || 0);
+      const mix = row.interaction_types || {};
+      Object.keys(mix).forEach(function(label){
+        totals.interaction_types[label] = (totals.interaction_types[label] || 0) + Number(mix[label] || 0);
+      });
+    });
+    totals.average_time_ms = totals.interacting_participants ? (totals.total_time_ms / totals.interacting_participants) : 0;
+    return totals;
+  }
+  function setAnalyticsMode(mode){
+    analyticsMode = mode === 'presentation' ? 'presentation' : 'slide';
+    if (analyticsTitleEl) {
+      analyticsTitleEl.textContent = analyticsMode === 'presentation' ? 'Presentation Analytics' : 'Slide Analytics';
+    }
+    if (analyticsModeSliderEl) {
+      analyticsModeSliderEl.classList.toggle('slide', analyticsMode === 'slide');
+      analyticsModeSliderEl.classList.toggle('presentation', analyticsMode === 'presentation');
+    }
+    if (analyticsModeSlideBtn) {
+      analyticsModeSlideBtn.setAttribute('aria-selected', analyticsMode === 'slide' ? 'true' : 'false');
+    }
+    if (analyticsModePresentationBtn) {
+      analyticsModePresentationBtn.setAttribute('aria-selected', analyticsMode === 'presentation' ? 'true' : 'false');
+    }
+    if (analyticsMetricsEl) {
+      analyticsMetricsEl.hidden = false;
+      analyticsMetricsEl.style.display = analyticsMode === 'slide' ? 'grid' : 'none';
+    }
+    if (presentationAnalyticsMetricsEl) {
+      presentationAnalyticsMetricsEl.hidden = false;
+      presentationAnalyticsMetricsEl.style.display = analyticsMode === 'presentation' ? 'grid' : 'none';
+    }
+    if (presentationAnalyticsActionsEl) {
+      presentationAnalyticsActionsEl.hidden = false;
+      presentationAnalyticsActionsEl.style.display = analyticsMode === 'presentation' ? 'flex' : 'none';
+    }
+  }
+  function updateSlideAnalyticsCard(){
+    if (!analyticsEmptyStateEl) return;
+    setAnalyticsMode(analyticsMode);
+    if (analyticsMode === 'presentation') {
+      const aggregate = buildPresentationAnalytics(analyticsData);
+      if (presentationAnalyticsMetricsEl) presentationAnalyticsMetricsEl.hidden = false;
+      analyticsEmptyStateEl.hidden = true;
+      if (analyticsPresentationInteractionsEl) analyticsPresentationInteractionsEl.textContent = String(aggregate.interaction_count);
+      if (analyticsPresentationSubmissionsEl) analyticsPresentationSubmissionsEl.textContent = String(aggregate.submission_count);
+      if (analyticsPresentationParticipantsEl) analyticsPresentationParticipantsEl.textContent = String(aggregate.interacting_participants);
+      if (analyticsPresentationAverageTimeEl) analyticsPresentationAverageTimeEl.textContent = formatDuration(aggregate.average_time_ms);
+      if (analyticsPresentationTotalTimeEl) analyticsPresentationTotalTimeEl.textContent = formatDuration(aggregate.total_time_ms);
+      if (analyticsUpdatedEl) {
+        const ts = analyticsLastFetched || Date.now();
+        analyticsUpdatedEl.textContent = `Updated ${new Date(ts).toLocaleTimeString()}`;
+      }
+      return;
+    }
+    if (!analyticsMetricsEl) return;
+    if (!currentSlide) {
+      analyticsMetricsEl.hidden = true;
+      if (presentationAnalyticsMetricsEl) presentationAnalyticsMetricsEl.hidden = true;
+      analyticsEmptyStateEl.hidden = false;
+      analyticsEmptyStateEl.textContent = 'Select a slide to see engagement.';
+      if (analyticsUpdatedEl) analyticsUpdatedEl.textContent = '';
+      return;
+    }
+    const stats = (analyticsData || []).find(function(entry){ return entry && entry.slide_id === currentSlide.id; }) || {};
+    analyticsMetricsEl.hidden = false;
+    if (presentationAnalyticsMetricsEl) presentationAnalyticsMetricsEl.hidden = true;
+    analyticsEmptyStateEl.hidden = true;
+    if (analyticsDoneEl) {
+      const doneCount = stats.done_count ?? 0;
+      const doneTotal = stats.done_total ?? 0;
+      analyticsDoneEl.textContent = `${doneCount} / ${doneTotal}`;
+    }
+    if (analyticsDoneEl) {
+      const doneCount = Number(stats.done_count ?? 0);
+      const doneTotal = Number(stats.done_total ?? 0);
+      const rawDonePct = Number(stats.done_percent ?? 0);
+      const donePct = doneTotal === 0 && doneCount === 0 ? 100 : rawDonePct;
+      analyticsDoneEl.textContent = `${Math.round(donePct)}%`;
+      applyDoneColor(donePct);
+    }
+    if (analyticsInteractionsEl) analyticsInteractionsEl.textContent = stats.all_time_on_slide ?? 0;
+    if (analyticsSubmissionsEl) analyticsSubmissionsEl.textContent = stats.submission_count ?? 0;
+    if (analyticsParticipantsEl) analyticsParticipantsEl.textContent = stats.unique_interactors ?? 0;
+    if (analyticsAverageTimeEl) analyticsAverageTimeEl.textContent = formatDuration(stats.average_time_ms);
+    if (analyticsCurrentOnSlideEl) analyticsCurrentOnSlideEl.textContent = String(stats.current_on_slide ?? 0);
+    if (analyticsUpdatedEl) {
+      const ts = analyticsLastFetched || Date.now();
+      analyticsUpdatedEl.textContent = `Updated ${new Date(ts).toLocaleTimeString()}`;
+    }
+  }
+  async function refreshAnalyticsData(force){
+    if (!key || analyticsDisabled || !analyticsEnabled) return;
+    if (analyticsFetchInFlight && !force) return;
+    analyticsFetchInFlight = true;
+    try {
+      const res = await fetch(withKeyAndSession('/api/analytics/slides'));
+      if (res.status === 404) {
+        analyticsDisabled = true;
+        if (analyticsFetchTimer) {
+          window.clearInterval(analyticsFetchTimer);
+          analyticsFetchTimer = null;
+        }
+        location.href = '/';
+        return;
+      }
+      if (!res.ok) throw new Error('Analytics fetch failed');
+      const payload = await res.json();
+      if (payload && payload.session_missing) {
+        analyticsDisabled = true;
+        if (analyticsFetchTimer) {
+          window.clearInterval(analyticsFetchTimer);
+          analyticsFetchTimer = null;
+        }
+        location.href = '/';
+        return;
+      }
+      if (payload && payload.analytics_enabled === false) {
+        renderAnalyticsEnabledState(false);
+        return;
+      }
+      analyticsData = Array.isArray(payload?.slides) ? payload.slides : [];
+      analyticsLastFetched = Date.now();
+      updateSlideAnalyticsCard();
+      if (analyticsOverlay && !analyticsOverlay.hidden) {
+        renderAnalyticsTable();
+      }
+    } catch (err) {
+      console.warn('Analytics refresh failed', err);
+      if (analyticsUpdatedEl) analyticsUpdatedEl.textContent = 'Analytics unavailable right now.';
+    } finally {
+      analyticsFetchInFlight = false;
+    }
+  }
+  function requestAnalyticsRefresh(force){
+    if (!analyticsEnabled) return;
+    if (force) {
+      refreshAnalyticsData(true);
+      return;
+    }
+    if (analyticsRefreshQueued) return;
+    analyticsRefreshQueued = true;
+    window.setTimeout(function(){
+      analyticsRefreshQueued = false;
+      refreshAnalyticsData(false);
+    }, 300);
+  }
+  function renderAnalyticsTable(){
+    if (!analyticsTableBody) return;
+    const rows = Array.isArray(analyticsData) ? analyticsData.slice().sort(function(a, b){
+      return (a?.index ?? 0) - (b?.index ?? 0);
+    }) : [];
+    if (!rows.length) {
+      analyticsTableBody.innerHTML = '<tr><td colspan="8" class="muted">No analytics yet.</td></tr>';
+      return;
+    }
+    const html = rows.map(function(row){
+      const idx = (row?.index ?? 0) + 1;
+      const title = escapeHtml(row?.title || `Slide ${idx}`);
+      const mix = formatInteractionBreakdown(row?.interaction_types, 4) || 'n/a';
+      return `<tr>
+        <td>Slide ${idx}</td>
+        <td>${title}</td>
+        <td>${row?.interaction_count ?? 0}</td>
+        <td>${row?.submission_count ?? 0}</td>
+        <td>${row?.participants ?? 0}</td>
+        <td>${formatDuration(row?.average_time_ms)}</td>
+        <td>${formatDuration(row?.total_time_ms)}</td>
+        <td>${escapeHtml(mix)}</td>
+      </tr>`;
+    }).join('');
+    analyticsTableBody.innerHTML = html;
+  }
+  function openAnalyticsOverlay(){
+    if (!analyticsOverlay) return;
+    analyticsOverlay.hidden = false;
+    analyticsOverlay.setAttribute('aria-hidden', 'false');
+    renderAnalyticsTable();
+  }
+  function closeAnalyticsOverlay(){
+    if (!analyticsOverlay) return;
+    analyticsOverlay.hidden = true;
+    analyticsOverlay.setAttribute('aria-hidden', 'true');
+  }
+
+  function renderSlide(slide, appliedState){
+    const el = $('chart');
+    el.innerHTML = '';
+    plotlyGD = null;
+    lastRelayout = null;
+    lastSelectedByTrace = {};
+    plotlyVisibility = [];
+    currentAnnotations = emptyAnnotations();
+    syncClearSubmissionAnnotationsButton();
+    window._presenter_d3_ctx = null;
+    currentSlide = slide;
+    updateSlideAnalyticsCard();
+
+    pendingStateForApply = null;
+    pendingResetForApply = false;
+
+    renderControls(slide);
+    syncAnnotateToggleAvailability(slide);
+    if (!slide) {
+      updateMetaBox(null);
+      return;
+    }
+
+    updateMetaBox(slide);
+
+    if (isNarrativeSlide(slide)) {
+      renderTitleOnly(slide);
+      schedulePresetButtonSync();
+      return;
+    }
+
+    if (slide.kind === 'plotly') {
+      const fig = slide.payload.figure;
+      const overrideFig = appliedState?.figure;
+      const plotData = overrideFig?.data || appliedState?.data || fig.data;
+      const plotLayout = sanitizeFigureLayout(overrideFig?.layout || fig.layout);
+      const plotConfig = Object.assign({responsive:true}, overrideFig?.config || {});
+      Plotly.newPlot(el, plotData, plotLayout, plotConfig).then(function(gd){
+        if (overrideFig?.frames?.length) {
+          Plotly.addFrames(gd, overrideFig.frames);
+        }
+        plotlyGD = gd;
+        plotlyVisibility = (gd.data || []).map(function(tr){ return normalizeVisibility(tr.visible); });
+        let selectionInProgress = false;
+        let pointerDown = false;
+        let suppressAutoDeselectUntil = 0;
+        const handlePointerUp = function(){
+          pointerDown = false;
+          window.removeEventListener('pointerup', handlePointerUp);
+        };
+        const handlePointerDown = function(ev){
+          if (ev.button !== 0) return;
+          pointerDown = true;
+          window.addEventListener('pointerup', handlePointerUp);
+        };
+        gd.addEventListener('pointerdown', handlePointerDown);
+
+        function refreshVisibilityFromGD(){
+          plotlyVisibility = (gd.data || []).map(function(tr){ return normalizeVisibility(tr.visible); });
+        }
+
+        if (appliedState) suppressEventsFor(SUPPRESS_MS);
+        if (appliedState?.relayout) Plotly.relayout(gd, appliedState.relayout);
+        if (appliedState?.restyle?.visible?.length) {
+          const vis = appliedState.restyle.visible;
+          for (let i=0; i<vis.length; i++) Plotly.restyle(gd, {visible: vis[i]}, [i]);
+        }
+        if (appliedState?.selectedpoints) {
+          lastSelectedByTrace = syncSelectionSnapshot(gd, appliedState.selectedpoints);
+        } else {
+          lastSelectedByTrace = {};
+        }
+        if (appliedState?.controls) {
+          applyPlotlyControls(gd, appliedState.controls);
+        }
+        if (appliedState?.controls) {
+          applyPlotlyControls(gd, appliedState.controls);
+        }
+        applyAnnotationsFromState(appliedState);
+        ensureAnnotationLayer();
+
+        gd.on('plotly_relayout', function(){
+          if (eventsSuppressed()) return;
+          lastRelayout = captureAxisRangesFromGD(gd);
+          clearPendingOnManual();
+          liveApply();
+        });
+
+        // Double-click hint from Plotly also needs to sync
+        gd.on('plotly_doubleclick', function(){
+          if (eventsSuppressed()) return;
+          lastRelayout = captureAxisRangesFromGD(gd);
+          clearPendingOnManual();
+          liveApply();
+        });
+
+  function clearAllTraceSelections(){
+    if (!gd) return;
+    const traces = gd.data || [];
+    if (!traces.length) {
+      lastSelectedByTrace = {};
+      return;
+    }
+    suppressAutoDeselectUntil = Date.now() + 400;
+    const indices = [];
+    for (let i=0; i<traces.length; i++) indices.push(i);
+    if (indices.length) Plotly.restyle(gd, {selectedpoints: [null]}, indices);
+    lastSelectedByTrace = {};
+  }
+  function applyLinkedSelectionFromKeys(keys){
+    if (!gd) return;
+    if (!keys || !keys.size) {
+      clearAllTraceSelections();
+      return;
+    }
+    const traces = gd.data || [];
+    const indices = [];
+    for (let i=0; i<traces.length; i++) indices.push(i);
+    if (indices.length) {
+      suppressAutoDeselectUntil = Date.now() + 400;
+      Plotly.restyle(gd, {selectedpoints: [null]}, indices);
+    }
+    const snapshot = {};
+    for (let i=0; i<traces.length; i++) {
+      const sel = indexesForLinkedKeys(traces[i], keys);
+      const normalized = normalizeSelectionValue(sel);
+      Plotly.restyle(gd, {selectedpoints: [normalized]}, [i]);
+      if (normalized != null) {
+        snapshot[i] = Array.isArray(normalized) ? normalized.slice() : normalized;
+      }
+    }
+    lastSelectedByTrace = snapshot;
+  }
+
+        gd.on('plotly_selecting', function(){
+          if (eventsSuppressed()) return;
+          if (!pointerDown) return;
+          selectionInProgress = true;
+        });
+        gd.on('plotly_selected', function(ev){
+          if (eventsSuppressed()) return;
+          selectionInProgress = false;
+          const keys = linkedKeysFromPoints(gd, ev?.points);
+          applyLinkedSelectionFromKeys(keys && keys.size ? keys : null);
+          clearPendingOnManual();
+          liveApply();
+        });
+        gd.on('plotly_deselect', function(){
+          if (eventsSuppressed()) return;
+          if (Date.now() < suppressAutoDeselectUntil) return;
+          selectionInProgress = false;
+          clearAllTraceSelections();
+          clearPendingOnManual();
+          liveApply();
+        });
+
+        gd.on('plotly_restyle', function(){
+          if (eventsSuppressed()) return;
+          refreshVisibilityFromGD();
+          clearPendingOnManual();
+          liveApply();
+        });
+        gd.on('plotly_sliderchange', function(){
+          if (eventsSuppressed()) return;
+          clearPendingOnManual();
+          liveApply();
+        });
+        gd.on('plotly_buttonclicked', function(){
+          if (eventsSuppressed()) return;
+          clearPendingOnManual();
+          liveApply();
+        });
+        schedulePresetButtonSync();
+      });
+
+    } else if (slide.kind === 'd3') {
+      const payload = slide.payload || {};
+      const data = payload.data || [];
+      const meta = payload.meta || {};
+      const filterDefault = typeof meta.filter_default === 'number' ? meta.filter_default : 0;
+      const width = Math.max(1, el.clientWidth);
+      const height = Math.max(1, el.clientHeight || Math.round(width * 9 / 16));
+      const margin = {top:24,right:24,bottom:40,left:50};
+      const innerW = width - margin.left - margin.right;
+      const innerH = height - margin.top - margin.bottom;
+
+      const svg = d3.select(el).append('svg').attr('width', width).attr('height', height);
+      const g = svg.append('g').attr('transform', 'translate(' + margin.left + ',' + margin.top + ')');
+
+      const x0 = d3.scaleLinear().domain(d3.extent(data, d => d.x)).nice().range([0, innerW]);
+      const y0 = d3.scaleLinear().domain(d3.extent(data, d => d.y)).nice().range([innerH, 0]);
+
+      let x = x0.copy();
+      let y = y0.copy();
+      const axX = g.append('g').attr('transform', 'translate(0,' + innerH + ')').call(d3.axisBottom(x));
+      const axY = g.append('g').call(d3.axisLeft(y));
+
+      const riskColors = meta.risk_colors || null;
+      let riskDomain = riskColors ? Object.keys(riskColors) : Array.from(new Set(data.map(d => d.risk))).filter(Boolean);
+      if (!riskDomain.length) riskDomain = ['cohort'];
+      const riskRange = riskColors ? riskDomain.map(k => riskColors[k]) : ['#1f77b4', '#d62728', '#ff7f0e'];
+      const colorScale = d3.scaleOrdinal().domain(riskDomain).range(riskRange);
+
+      const pts = g.selectAll('circle').data(data).enter().append('circle')
+        .attr('cx', d => x(d.x))
+        .attr('cy', d => y(d.y))
+        .attr('r', 4)
+        .attr('fill', d => colorScale(d.risk || riskDomain[0]))
+        .attr('opacity', 0.85);
+      pts.append('title').text(function(d){
+        const risk = d.risk || riskDomain[0];
+        const stress = d.stress != null ? d.stress.toFixed(1) : '–';
+        const happy = d.happiness != null ? d.happiness.toFixed(1) : '–';
+        return `${risk} · ${d.device || 'device'}\nStress ${stress} · Happiness ${happy}`;
+      });
+
+      if (appliedState?.d3?.x_domain && appliedState?.d3?.y_domain) {
+        x.domain(appliedState.d3.x_domain);
+        y.domain(appliedState.d3.y_domain);
+        axX.call(d3.axisBottom(x)); axY.call(d3.axisLeft(y));
+        pts.attr('cx', d => x(d.x)).attr('cy', d => y(d.y));
+      }
+
+      const xminEl = document.getElementById('p_xmin');
+      function applyFilter(threshold){
+        const t = (threshold != null && !Number.isNaN(threshold)) ? threshold : filterDefault;
+        pts.attr('visibility', d => d.x >= t ? 'visible' : 'hidden');
+        if (xminEl) xminEl.value = String(t);
+        if (window._presenter_d3_ctx) window._presenter_d3_ctx.filter = { xmin: t };
+        return t;
+      }
+      let activeFilter = filterDefault;
+      if (appliedState?.filter) {
+        activeFilter = applyFilter(+appliedState.filter.xmin);
+      } else {
+        activeFilter = applyFilter(filterDefault);
+      }
+
+      g.append('text')
+        .attr('class','axis-label')
+        .attr('x', innerW / 2)
+        .attr('y', innerH + 34)
+        .attr('text-anchor','middle')
+        .text(meta.x_label || 'X');
+      g.append('text')
+        .attr('class','axis-label')
+        .attr('transform','rotate(-90)')
+        .attr('x', -innerH / 2)
+        .attr('y', -40)
+        .attr('text-anchor','middle')
+        .text(meta.y_label || 'Y');
+
+      const legend = svg.append('g')
+        .attr('class','legend')
+        .attr('transform', `translate(${width - margin.right - 110}, ${margin.top})`);
+      riskDomain.forEach(function(label, idx){
+        const row = legend.append('g').attr('transform', `translate(0, ${idx * 18})`);
+        row.append('rect').attr('width', 12).attr('height', 12).attr('fill', colorScale(label)).attr('stroke','#111');
+        row.append('text').attr('x', 18).attr('y', 10).text(label);
+      });
+
+      const zoom = d3.zoom()
+        .filter(function(event){ return !event.ctrlKey && event.type !== 'dblclick'; })
+        .scaleExtent([1, 20])
+        .translateExtent([[0,0],[innerW, innerH]])
+        .extent([[0,0],[innerW, innerH]])
+        .on('zoom', function(event){
+          if (eventsSuppressed()) return;
+          const t = event.transform;
+          x = t.rescaleX(x0); y = t.rescaleY(y0);
+          axX.call(d3.axisBottom(x)); axY.call(d3.axisLeft(y));
+          pts.attr('cx', d => x(d.x)).attr('cy', d => y(d.y));
+          window._presenter_d3_ctx.domains = { x: x.domain().slice(), y: y.domain().slice() };
+          clearPendingOnManual();
+          liveApply();
+        });
+
+      g.append('rect').attr('width', innerW).attr('height', innerH)
+        .style('fill','none').style('pointer-events','all').lower();
+
+      d3.select(el).select('svg').call(zoom).on('dblclick.zoom', null);
+
+      window._presenter_d3_ctx = {
+        svg: d3.select(el).select('svg').node(),
+        x0: x0, y0: y0, x: x, y: y,
+        pts: pts, axX: axX, axY: axY, zoom: zoom,
+        domains: { x: x.domain().slice(), y: y.domain().slice() },
+        filter: { xmin: activeFilter },
+        meta: meta
+      };
+      applyAnnotationsFromState(appliedState);
+      ensureAnnotationLayer();
+      schedulePresetButtonSync();
+    }
+  }
+
+  function collectStateForCurrent(options){
+    const includeFigure = !options || options.includeFigure !== false;
+    if (!currentSlide) return {};
+    const slide = currentSlide;
+    if (isNarrativeSlide(slide)) return {};
+    let state = {};
+    if (slide.kind === 'plotly') {
+      let update = (lastRelayout && Object.keys(lastRelayout).length) ? Object.assign({}, lastRelayout) : captureAxisRangesFromGD(plotlyGD);
+      if (Object.keys(update).length) state.relayout = update;
+
+      const sel = {};
+      Object.keys(lastSelectedByTrace).forEach(function(k){ sel[k] = lastSelectedByTrace[k]; });
+      if (Object.keys(sel).length) state.selectedpoints = sel;
+
+      if (Array.isArray(plotlyVisibility) && plotlyVisibility.length) {
+        state.restyle = { visible: plotlyVisibility.slice() };
+      }
+      const controls = capturePlotlyControls(plotlyGD);
+      if (controls) state.controls = controls;
+      if (includeFigure) {
+        const figSnapshot = capturePlotlyFigure(plotlyGD);
+        if (figSnapshot) state.figure = figSnapshot;
+      }
+      if (currentAnnotations?.strokes?.length) state.annotations = cloneAnnotations(currentAnnotations);
+    } else if (slide.kind === 'd3') {
+      if (window._presenter_d3_ctx?.domains) {
+        state.d3 = { x_domain: window._presenter_d3_ctx.domains.x, y_domain: window._presenter_d3_ctx.domains.y };
+      }
+      const xminEl = document.getElementById('p_xmin');
+      let xmin = null;
+      if (xminEl && xminEl.value !== '') xmin = +xminEl.value;
+      if ((xmin == null || Number.isNaN(xmin)) && window._presenter_d3_ctx?.filter) {
+        xmin = window._presenter_d3_ctx.filter.xmin;
+      }
+      if (xmin != null && !Number.isNaN(xmin)) state.filter = { xmin: xmin };
+      if (currentAnnotations?.strokes?.length) state.annotations = cloneAnnotations(currentAnnotations);
+    }
+    return state;
+  }
+  function collectComparableStateForCurrent(){
+    const state = collectStateForCurrent({ includeFigure: false });
+    if (state && typeof state === 'object' && Object.keys(state).length) return state;
+    return null;
+  }
+  function cloneStatePayload(payload){
+    if (!payload || typeof payload !== 'object') return payload;
+    try { return JSON.parse(JSON.stringify(payload)); } catch (err) { return Object.assign({}, payload); }
+  }
+  function comparableStateSnapshot(state){
+    if (!state || typeof state !== 'object') return null;
+    let clone = null;
+    try {
+      clone = JSON.parse(JSON.stringify(state));
+    } catch (err) {
+      clone = Object.assign({}, state);
+    }
+    if (clone && typeof clone === 'object') delete clone.figure;
+    if (clone && typeof clone === 'object' && !Object.keys(clone).length) return null;
+    return clone;
+  }
+  function hashComparableState(state){
+    const cmp = comparableStateSnapshot(state);
+    if (!cmp) return '';
+    return stableStringify(cmp);
+  }
+  function supportsDefaultView(slide){
+    return !!(slide && !isNarrativeSlide(slide) && (slide.kind === 'plotly' || slide.kind === 'd3'));
+  }
+  function setPresenterPresetsForSlide(slideId, presets){
+    if (!slideId) return;
+    const normalized = {};
+    if (presets && typeof presets === 'object') {
+      PRESET_SLOTS.forEach(function(slot){
+        const raw = presets[slot];
+        if (raw && typeof raw === 'object') {
+          normalized[slot] = cloneStatePayload(raw);
+        }
+      });
+    }
+    if (Object.keys(normalized).length) {
+      presenterPresetStates.set(slideId, normalized);
+      const hashMap = new Map();
+      Object.entries(normalized).forEach(function([slot, state]){
+        hashMap.set(slot, hashComparableState(state));
+      });
+      presenterPresetHashes.set(slideId, hashMap);
+    } else {
+      presenterPresetStates.delete(slideId);
+      presenterPresetHashes.delete(slideId);
+    }
+    schedulePresetButtonSync();
+  }
+  function getPresetState(slideId, slot){
+    if (!slideId || !slot) return null;
+    const presets = presenterPresetStates.get(slideId);
+    return presets ? presets[slot] || null : null;
+  }
+  function syncPresetButtons(){
+    if (!presetSetBtn && !presetButtons.length) return;
+    const slide = currentSlide;
+    const interactive = supportsDefaultView(slide);
+    const slideId = slide?.id;
+    if (!interactive) {
+      presetSetMode = false;
+      presetResetMode = false;
+    } else if (!presetSetMode) {
+      presetResetMode = false;
+    }
+    if (presetSetBtn) {
+      presetSetBtn.disabled = !interactive;
+      presetSetBtn.classList.toggle('preset-set-active', presetSetMode && interactive);
+    }
+    if (presetResetBtn) {
+      const showReset = interactive && presetSetMode;
+      presetResetBtn.classList.toggle('preset-reset-visible', showReset);
+      presetResetBtn.disabled = !showReset;
+      presetResetBtn.classList.toggle('preset-reset-active', showReset && presetResetMode);
+    }
+    const hashMap = slideId ? (presenterPresetHashes.get(slideId) || new Map()) : new Map();
+    const currentHash = interactive ? hashComparableState(collectComparableStateForCurrent()) : '';
+    presetButtons.forEach(function(btn){
+      const slot = btn.getAttribute('data-preset');
+      if (!slot) return;
+      const hasPreset = hashMap.has(slot);
+      btn.disabled = !interactive || (!presetSetMode && !hasPreset);
+      btn.classList.toggle('preset-empty', !hasPreset);
+      btn.classList.toggle('preset-filled', hasPreset);
+      btn.classList.toggle('preset-match', hasPreset && currentHash && hashMap.get(slot) === currentHash);
+    });
+  }
+  function schedulePresetButtonSync(){
+    if (!presetSetBtn && !presetButtons.length) return;
+    if (presetButtonsSyncHandle) return;
+    const runner = function(){
+      presetButtonsSyncHandle = null;
+      syncPresetButtons();
+    };
+    if (window.requestAnimationFrame) {
+      presetButtonsSyncHandle = window.requestAnimationFrame(runner);
+    } else {
+      presetButtonsSyncHandle = window.setTimeout(runner, 120);
+    }
+  }
+  async function savePresetSlot(slot){
+    if (!currentSlide || !slot) return;
+    const rawState = collectStateForCurrent({ includeFigure: false });
+    const outboundState = stateForBroadcast(rawState);
+    if (!outboundState || !Object.keys(outboundState).length) {
+      applyStatusEl.textContent = 'Nothing to save';
+      presetSetMode = false;
+      presetResetMode = false;
+      schedulePresetButtonSync();
+      setTimeout(function(){
+        if (applyStatusEl.textContent === 'Nothing to save') {
+          applyStatusEl.textContent = '';
+        }
+      }, 1200);
+      return;
+    }
+    const payload = { slide_id: currentSlide.id, preset: slot, state: outboundState };
+    presetSetBtn?.classList.add('preset-set-active');
+    try {
+      const res = await fetch(withKeyAndSession('/api/presenter/default_view'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const txt = await res.text().catch(() => '');
+        throw new Error(txt || 'Failed to save preset');
+      }
+      const data = await res.json().catch(() => ({}));
+      setPresenterPresetsForSlide(currentSlide.id, data?.presets || {});
+      applyStatusEl.textContent = 'Preset ' + slot + ' saved';
+    } catch (err) {
+      console.error('Preset save failed', err);
+      applyStatusEl.textContent = 'Save failed';
+    } finally {
+      presetSetMode = false;
+      presetResetMode = false;
+      schedulePresetButtonSync();
+      setTimeout(function(){
+        if (applyStatusEl.textContent === 'Preset ' + slot + ' saved' || applyStatusEl.textContent === 'Save failed') {
+          applyStatusEl.textContent = '';
+        }
+      }, 1500);
+    }
+  }
+  async function removePresetSlot(slot){
+    if (!currentSlide || !slot) return;
+    const payload = { slide_id: currentSlide.id, preset: slot, state: null };
+    try {
+      const res = await fetch(withKeyAndSession('/api/presenter/default_view'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const txt = await res.text().catch(() => '');
+        throw new Error(txt || 'Failed to delete preset');
+      }
+      const data = await res.json().catch(() => ({}));
+      setPresenterPresetsForSlide(currentSlide.id, data?.presets || {});
+      applyStatusEl.textContent = 'Preset ' + slot + ' cleared';
+    } catch (err) {
+      console.error('Preset delete failed', err);
+      applyStatusEl.textContent = 'Delete failed';
+    } finally {
+      presetSetMode = false;
+      presetResetMode = false;
+      schedulePresetButtonSync();
+      setTimeout(function(){
+        if (applyStatusEl.textContent && (applyStatusEl.textContent.startsWith('Preset ' + slot) || applyStatusEl.textContent === 'Delete failed')) {
+          applyStatusEl.textContent = '';
+        }
+      }, 1500);
+    }
+  }
+  async function applyPresetSlot(slot){
+    if (!currentSlide || !slot) return;
+    const stored = getPresetState(currentSlide.id, slot);
+    if (!stored) return;
+    const payload = cloneStatePayload(stored);
+    applyStateToPreview(currentSlide.id, payload, !payload);
+    pendingStateForApply = payload;
+    pendingResetForApply = false;
+    applyStatusEl.textContent = 'Preset ' + slot + ' loaded';
+    if (liveMirrorEl.checked) {
+      await pushStateToPresentation(payload);
+    }
+    schedulePresetButtonSync();
+    setTimeout(function(){
+      if (applyStatusEl.textContent === 'Preset ' + slot + ' loaded') {
+        applyStatusEl.textContent = '';
+      }
+    }, 1200);
+  }
+
+  (async function(){ 
+    slides = await (await fetch(withKeyAndSession('/api/slides'))).json();
+    await refreshCurrent();
+  })();
+
+  setAnalyticsMode('slide');
+  if (analyticsModeSlideBtn) {
+    analyticsModeSlideBtn.addEventListener('click', function(){
+      setAnalyticsMode('slide');
+      refreshAnalyticsData(true);
+    });
+  }
+  if (analyticsModePresentationBtn) {
+    analyticsModePresentationBtn.addEventListener('click', function(){
+      setAnalyticsMode('presentation');
+      refreshAnalyticsData(true);
+    });
+  }
+  if (analyticsExportBtn) {
+    analyticsExportBtn.addEventListener('click', function(){
+      if (!key) return;
+      const url = withKeyAndSession('/api/analytics/export');
+      window.open(url, '_blank');
+    });
+  }
+  if (clearSlideSubmissionsBtn) {
+    clearSlideSubmissionsBtn.addEventListener('click', async function(){
+      if (!currentSlide || !currentSlide.id) return;
+      const ok = window.confirm('Clear all audience submissions for this slide?');
+      if (!ok) return;
+      try {
+        await fetch(withKeyAndSession('/api/submit/clear-slide'), {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ slide_id: currentSlide.id })
+        });
+      } catch (err) { /* noop */ }
+    });
+  }
+  if (analyticsOverlayClose) {
+    analyticsOverlayClose.addEventListener('click', closeAnalyticsOverlay);
+  }
+  if (analyticsOverlay) {
+    analyticsOverlay.addEventListener('click', function(ev){
+      if (ev.target === analyticsOverlay) closeAnalyticsOverlay();
+    });
+  }
+  document.addEventListener('keydown', function(ev){
+    if (ev.key === 'Escape' && analyticsOverlay && !analyticsOverlay.hidden) {
+      closeAnalyticsOverlay();
+    }
+  });
+  if (key) {
+    renderAnalyticsEnabledState(true);
+    refreshAnalyticsConfig();
+  }
+})();
+</script>
+</body>
+</html>

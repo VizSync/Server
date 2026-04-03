@@ -1,0 +1,2247 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Audience · VizSync</title>
+  <link rel="icon" type="image/png" href="/static/favicon.png"/>
+  <script src="https://cdn.plot.ly/plotly-3.1.1.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+  <script>
+    (function(){
+      var storageKey = 'vizsync:theme:audience';
+      window.__vizsyncAudienceThemeKey = storageKey;
+      var stored = null;
+      try {
+        stored = localStorage.getItem(storageKey);
+      } catch (err) {
+        stored = null;
+      }
+      if (stored === 'dark' || stored === 'light') {
+        document.documentElement.dataset.theme = stored;
+      } else {
+        document.documentElement.dataset.theme = 'light';
+      }
+    })();
+  </script>
+  <style>
+    :root { color-scheme: light dark; }
+    html[data-theme="dark"] { color-scheme: dark; }
+    html[data-theme="light"] { color-scheme: light; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 1rem; }
+    .brand { display:flex; align-items:center; gap:.8rem; }
+    .brand img { width: 150px; height: auto; object-fit: contain; }
+    .brand h2 { margin: 0; }
+    .page-head { display:flex; align-items:center; justify-content:space-between; gap:.75rem; flex-wrap:wrap; margin-bottom:.75rem; }
+    .page-actions { display:flex; flex-direction:column; align-items:flex-end; gap:.4rem; }
+    .page-toggles { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; justify-content:flex-end; }
+    .toolbar { display:flex; gap:.5rem; margin-bottom:.75rem; flex-wrap:wrap; align-items:center; }
+    .toolbar-actions-right { margin-left:auto; display:inline-flex; align-items:center; gap:.45rem; }
+    .follow-chip { margin-left: 0; }
+    .done-btn { display:none; }
+    .done-btn.visible { display:inline-flex; align-items:center; }
+    #doneBtn {
+      background:#16a34a;
+      border-color:#15803d;
+      color:#fff;
+    }
+    #submitBtn {
+      background:#dc2626;
+      border-color:#b91c1c;
+      color:#fff;
+    }
+    .identity-row { display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; margin:0 0 .6rem; }
+    button { padding:.5rem .75rem; }
+    .muted { color:#666; font-size:.9rem; }
+    .grid { display:grid; grid-template-columns: 1.7fr .45fr; gap: 1rem; align-items:stretch; }
+    .card { border:1px solid #ddd; border-radius:.6rem; padding:.75rem; background:#fff; display:flex; flex-direction:column; min-height:0; }
+    @media (max-width: 900px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    #chart {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      min-height: 0;
+      flex: 0 0 auto;
+      position: relative;
+      overflow: visible;
+    }
+    .annotation-layer { position:absolute; inset:0; z-index:6; pointer-events:none; }
+    .annotation-layer canvas { width:100%; height:100%; display:block; }
+    .annotate-active { outline:4px solid #2563eb; outline-offset:1px; }
+    .meta-box { border-top:1px solid #eee; margin-top:1rem; padding-top:1rem; display:flex; flex-direction:column; gap:.35rem; font-size:.9rem; }
+    .meta-head { display:flex; justify-content:space-between; gap:1rem; flex-wrap:wrap; }
+    .meta-head h4 { margin:0; font-size:1.05rem; }
+    .meta-head p { margin:0; }
+    .meta-context { background:#f5f5f7; border:1px solid #e5e7eb; border-radius:.6rem; padding:.6rem .8rem; max-height:9rem; overflow:auto; }
+    .section-head { display:flex; align-items:center; justify-content:space-between; gap:.6rem; flex-wrap:wrap; margin-bottom:.35rem; }
+    .section-head h3 { margin:0; }
+    .section-head-title { display:flex; flex-direction:column; gap:.15rem; }
+    .section-subhead { font-size:.85rem; color:#6b7280; }
+    .card h3,
+    .section-head h3 { font-size:1.1rem; }
+    .title-only { min-height:40vh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:2rem 1.5rem; border:1px solid #d1d5db; border-radius:1rem; background:#fff; color:#111; }
+    .title-only__content h2 { margin:0; color:#111; }
+    .title-only.narrative-title .title-only__content h2 { font-size:3.2rem; }
+    .title-only.narrative-section .title-only__content h2 { font-size:2rem; }
+    .title-only p, .title-only .muted { color:#111; }
+    .bar { display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; margin:.5rem 0; }
+    .chip { display:inline-flex; align-items:center; gap:.35rem; border:1px solid #ccc; border-radius:.75rem; padding:.15rem .5rem; }
+    .access-card { display:flex; align-items:center; gap:.5rem; border:1px solid #d1d5db; border-radius:.6rem; padding:.35rem .5rem; }
+    .access-card select { border:1px solid #d1d5db; border-radius:.35rem; padding:.2rem .4rem; background:#fff; font:inherit; color:inherit; }
+    .slide-notice { border:1px solid #c7d2fe; border-left:4px solid #4338ca; background:#eef2ff; padding:.45rem .75rem; border-radius:.6rem; font-size:.95rem; margin-left:auto; white-space:nowrap; display:flex; gap:.25rem; align-items:center; }
+    .slide-notice.alert { border-color:#fcd34d; border-left-color:#d97706; background:#fff7ed; }
+    .slide-notice[hidden] { display:none; }
+    .notice-link { border:none; background:none; color:#4338ca; cursor:pointer; text-decoration:underline; font-size:.95rem; font-weight:600; padding:0; }
+    @media (prefers-color-scheme: dark) {
+      html:not([data-theme="light"]) .card { background:#111; border-color:#333; }
+      html:not([data-theme="light"]) .muted { color:#aaa; }
+      html:not([data-theme="light"]) body { background:#000; color:#eee; }
+      html:not([data-theme="light"]) .meta-context { background:#0d1117; border-color:#1f2937; }
+      html:not([data-theme="light"]) .slide-notice { background:#1e1b4b; border-color:#4c1d95; border-left-color:#a78bfa; color:#e0e7ff; }
+      html:not([data-theme="light"]) .slide-notice.alert { background:#422006; border-color:#fcd34d; border-left-color:#fdba74; color:#fed7aa; }
+      html:not([data-theme="light"]) .notice-link { color:#c7d2fe; }
+      html:not([data-theme="light"]) #doneBtn { background:#22c55e; border-color:#16a34a; color:#052e16; }
+      html:not([data-theme="light"]) #submitBtn { background:#f87171; border-color:#dc2626; color:#450a0a; }
+      html:not([data-theme="light"]) .access-card { border-color:#374151; }
+      html:not([data-theme="light"]) .access-card select { background:#111; border-color:#333; color:#f0f6fc; }
+    }
+    html[data-theme="dark"] .card { background:#111; border-color:#333; }
+    html[data-theme="dark"] .muted { color:#aaa; }
+    html[data-theme="dark"] body { background:#000; color:#eee; }
+    html[data-theme="dark"] .meta-context { background:#0d1117; border-color:#1f2937; }
+    html[data-theme="dark"] .slide-notice { background:#1e1b4b; border-color:#4c1d95; border-left-color:#a78bfa; color:#e0e7ff; }
+    html[data-theme="dark"] .slide-notice.alert { background:#422006; border-color:#fcd34d; border-left-color:#fdba74; color:#fed7aa; }
+    html[data-theme="dark"] .notice-link { color:#c7d2fe; }
+    html[data-theme="dark"] #doneBtn { background:#22c55e; border-color:#16a34a; color:#052e16; }
+    html[data-theme="dark"] #submitBtn { background:#f87171; border-color:#dc2626; color:#450a0a; }
+    html[data-theme="dark"] .access-card { border-color:#374151; }
+    html[data-theme="dark"] .access-card select { background:#111; border-color:#333; color:#f0f6fc; }
+
+    /* chat-style sidebar */
+    .chat {
+      display:flex;
+      flex-direction:column;
+      gap:.4rem;
+      height:auto;
+      flex:1 1 auto;
+      min-height:0;
+      max-height:68vh;
+      overflow-y:auto;
+      padding-right:.25rem;
+    }
+    .msg { max-width: 100%; align-self: flex-start; background: #f2f4f7; border:1px solid #e4e7eb; border-radius: 12px; padding: .4rem .6rem; cursor:pointer; display:flex; align-items:flex-start; gap:.55rem; }
+    .submission-thumb {
+      width: 180px;
+      height: 102px;
+      border:1px solid #cbd5e1;
+      border-radius:.35rem;
+      background:#fff;
+      padding:0;
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      flex:0 0 auto;
+      cursor:pointer;
+    }
+    .submission-thumb svg { width:100%; height:100%; display:block; border-radius:.3rem; }
+    .submission-thumb img { width:100%; height:100%; object-fit:cover; display:block; border-radius:.3rem; }
+    .msg .meta { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:.12rem; }
+    .msg .uid { font-weight:600; text-decoration: underline; }
+    .msg .meta-row { display:flex; align-items:center; gap:.4rem; flex-wrap:wrap; }
+    .msg .delete-btn { border:none; background:none; color:#b42318; text-decoration:underline; cursor:pointer; font-size:.82rem; padding:0; }
+    .msg:hover { filter: brightness(0.98); }
+    @media (prefers-color-scheme: dark) {
+      html:not([data-theme="light"]) .msg { background:#0d1117; border-color:#222; }
+      html:not([data-theme="light"]) .submission-thumb { background:#0b1220; border-color:#334155; }
+      html:not([data-theme="light"]) .msg .delete-btn { color:#ff9b8f; }
+    }
+    html[data-theme="dark"] .msg { background:#0d1117; border-color:#222; }
+    html[data-theme="dark"] .submission-thumb { background:#0b1220; border-color:#334155; }
+    html[data-theme="dark"] .msg .delete-btn { color:#ff9b8f; }
+
+    /* identity overlay */
+    .overlay { position:fixed; inset:0; background:rgba(0,0,0,0.55); display:flex; align-items:center; justify-content:center; z-index:1000; padding:1rem; backdrop-filter: blur(2px); }
+    .overlay[hidden] { display:none; }
+    .overlay-card { background:#fff; color:#000; padding:1.5rem; border-radius:.9rem; box-shadow:0 15px 40px rgba(0,0,0,.25); width:min(420px, 96vw); }
+    .overlay-card h3 { margin-top:0; }
+    .overlay-card input[type="text"] { width:100%; padding:.5rem .65rem; border:1px solid #d0d7de; border-radius:.4rem; font-size:1rem; }
+    .entry-code-form { display:flex; flex-direction:column; gap:.75rem; }
+    .entry-code-form input { text-transform: uppercase; }
+    .entry-code-actions { display:flex; justify-content:flex-end; gap:.5rem; }
+    .entry-code-actions button { min-width:90px; }
+    .linkish { border:none; background:none; color:#1f6feb; text-decoration:underline; cursor:pointer; font-size:.95rem; padding:0 .25rem; }
+    svg .axis-label { font-size:.9rem; fill:#555; }
+    svg .legend text { font-size:.8rem; fill:#555; }
+    @media (prefers-color-scheme: dark) {
+      html:not([data-theme="light"]) .overlay-card { background:#0d1117; color:#f0f6fc; }
+      html:not([data-theme="light"]) .overlay-card input[type="text"] { background:#010409; border-color:#30363d; color:#f0f6fc; }
+      html:not([data-theme="light"]) .linkish { color:#8ab4ff; }
+      html:not([data-theme="light"]) :is(svg .axis-label, svg .legend text) { fill:#bbb; }
+    }
+    html[data-theme="dark"] .overlay-card { background:#0d1117; color:#f0f6fc; }
+    html[data-theme="dark"] .overlay-card input[type="text"] { background:#010409; border-color:#30363d; color:#f0f6fc; }
+    html[data-theme="dark"] .linkish { color:#8ab4ff; }
+    html[data-theme="dark"] :is(svg .axis-label, svg .legend text) { fill:#bbb; }
+  </style>
+</head>
+<body>
+  <div class="page-head">
+    <div class="brand">
+      <a href="/">
+        <img src="/static/vizsync_logo.png" alt="VizSync logo">
+      </a>
+      <h2>Audience View</h2>
+    </div>
+    <div class="page-actions">
+      <div class="page-toggles">
+        <label class="access-card">
+          <span class="muted">Theme</span>
+          <select id="audienceThemeSelect">
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </label>
+      </div>
+      <div id="slideNotice" class="slide-notice" role="status" hidden></div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- Left: interactive chart + controls (if any) -->
+    <div class="card">
+      <div class="section-head">
+        <h3>Live Interaction</h3>
+        <span id="slideLabel" class="muted">Connecting…</span>
+      </div>
+      <div class="toolbar">
+        <button id="prevBtn" type="button">Prev</button>
+        <button id="nextBtn" type="button" disabled>Next</button>
+        <label class="chip follow-chip"><input type="checkbox" id="followPresenter" checked> Follow presenter</label>
+        <div class="toolbar-actions-right">
+          <button id="annotateToggleBtn" type="button">Annotate</button>
+          <button id="clearAnnotationsBtn" type="button">Clear Annotations</button>
+          <button id="resetBtn" type="button">Reset View</button>
+          <button id="doneBtn" type="button" class="done-btn" aria-label="Mark interaction complete">Done</button>
+          <button id="submitBtn" type="button">Submit my view</button>
+        </div>
+      </div>
+      <div id="chart"></div>
+      <div id="controls" class="bar"></div>
+    </div>
+
+    <!-- Right: chat-like feed of audience submissions -->
+    <div class="card">
+      <div class="section-head" style="margin-bottom:.5rem;">
+        <div class="section-head-title">
+          <h3 style="margin-top:0">Audience Submissions</h3>
+          <span class="section-subhead">This slide</span>
+        </div>
+      </div>
+      <div class="identity-row">
+        <span id="userBadge" class="muted">Identifying…</span>
+        <button id="changeNameBtn" type="button" class="linkish">Change name</button>
+      </div>
+      <div id="chat" class="chat" aria-live="polite" aria-busy="false"></div>
+    </div>
+  </div>
+
+  <div id="identityOverlay" class="overlay" hidden aria-hidden="true" role="dialog" aria-labelledby="identityTitle">
+    <div class="overlay-card">
+      <h3 id="identityTitle" style="margin-bottom:.2rem;">Welcome to VizSync</h3>
+      <p class="muted" style="margin-top:0">Pick the name you'd like the presenter to see when you share a view.</p>
+      <form id="nameForm" class="bar" style="flex-direction:column; align-items:stretch; gap:.5rem;">
+        <input id="nameInput" type="text" name="display_name" maxlength="40" autocomplete="nickname" placeholder="e.g. Alex (Product)" required>
+        <button type="submit" style="align-self:flex-end;">Start participating</button>
+      </form>
+    </div>
+  </div>
+  <div id="entryCodeOverlay" class="overlay" hidden aria-hidden="true" role="dialog" aria-labelledby="entryCodeTitle">
+    <div class="overlay-card">
+      <h3 id="entryCodeTitle" style="margin-top:0;">Entry Code</h3>
+      <form id="entryCodeForm" class="entry-code-form">
+        <input id="entryCodeInput" type="text" maxlength="5" autocomplete="one-time-code" inputmode="text" pattern="[A-Za-z]{0,5}" placeholder="e.g. ABCDE" required>
+        <div class="entry-code-actions">
+          <button type="button" id="entryCodeCancel">Cancel</button>
+          <button type="submit">Continue</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+<script>
+(function(){
+  try {
+    if (window.matchMedia && window.matchMedia('(max-width: 768px)').matches) {
+      const dest = new URL('/audience_mobile', location.origin);
+      const params = new URLSearchParams(location.search);
+      params.forEach(function(value, key){
+        dest.searchParams.set(key, value);
+      });
+      location.replace(dest.pathname + dest.search);
+    }
+  } catch (err) { /* ignore */ }
+})();
+(function(){
+  const $ = (id) => document.getElementById(id);
+  const themeRootEl = document.documentElement;
+  const audienceThemeStorageKey = window.__vizsyncAudienceThemeKey || 'vizsync:theme:audience';
+  const themeSelect = $('audienceThemeSelect');
+  function applyAudienceTheme(value){
+    if (value === 'dark' || value === 'light') {
+      themeRootEl.dataset.theme = value;
+    } else {
+      delete themeRootEl.dataset.theme;
+    }
+    if (themeSelect) {
+      themeSelect.value = (value === 'dark' || value === 'light') ? value : 'system';
+    }
+  }
+  function persistAudienceTheme(value){
+    try {
+      if (value === 'dark' || value === 'light') {
+        localStorage.setItem(audienceThemeStorageKey, value);
+      } else {
+        localStorage.removeItem(audienceThemeStorageKey);
+      }
+    } catch (err) { /* noop */ }
+  }
+  function initAudienceThemeControl(){
+    if (!themeSelect) return;
+    let stored = null;
+    try {
+      stored = localStorage.getItem(audienceThemeStorageKey);
+    } catch (err) {
+      stored = null;
+    }
+    if (stored !== 'dark' && stored !== 'light') {
+      stored = 'light';
+    }
+    applyAudienceTheme(stored);
+    themeSelect.addEventListener('change', function(){
+      const value = themeSelect.value;
+      const normalized = (value === 'dark' || value === 'light') ? value : null;
+      applyAudienceTheme(normalized);
+      persistAudienceTheme(normalized);
+    });
+  }
+  const search = new URLSearchParams(location.search);
+  const session = search.get('session') || '';
+  const ACCESS_CODE_KEY = session ? `vizsync:aud_code:${session}` : 'vizsync:aud_code';
+  let audienceCode = (search.get('aud_code') || '').trim().toLowerCase();
+  if (!audienceCode) {
+    try { audienceCode = (localStorage.getItem(ACCESS_CODE_KEY) || '').trim().toLowerCase(); }
+    catch (err) { audienceCode = ''; }
+  }
+  function persistAudienceCode(code){
+    const value = (code || '').trim().toLowerCase();
+    audienceCode = value;
+    try {
+      if (value) localStorage.setItem(ACCESS_CODE_KEY, value);
+      else localStorage.removeItem(ACCESS_CODE_KEY);
+    } catch (err) { /* noop */ }
+    const u = new URL(location.href);
+    if (value) u.searchParams.set('aud_code', value);
+    else u.searchParams.delete('aud_code');
+    history.replaceState(null, '', u.pathname + u.search);
+  }
+  function withSession(path){
+    const u = new URL(path, location.origin);
+    if (session) u.searchParams.set('session', session);
+    if (audienceCode) u.searchParams.set('aud_code', audienceCode);
+    return u.pathname + u.search;
+  }
+  function requestEntryCode(){
+    return new Promise(function(resolve){
+      if (!entryCodeOverlay || !entryCodeForm || !entryCodeInput) {
+        const fallback = window.prompt('Entry Code', '');
+        resolve(fallback || '');
+        return;
+      }
+      entryCodeOverlay.hidden = false;
+      entryCodeOverlay.setAttribute('aria-hidden', 'false');
+      entryCodeInput.value = '';
+      entryCodeInput.focus();
+      const cleanup = function(result){
+        entryCodeOverlay.hidden = true;
+        entryCodeOverlay.setAttribute('aria-hidden', 'true');
+        entryCodeForm.removeEventListener('submit', onSubmit);
+        if (entryCodeCancel) entryCodeCancel.removeEventListener('click', onCancel);
+        resolve(result);
+      };
+      const onSubmit = function(ev){
+        ev.preventDefault();
+        cleanup(entryCodeInput.value || '');
+      };
+      const onCancel = function(ev){
+        ev.preventDefault();
+        cleanup('');
+      };
+      entryCodeForm.addEventListener('submit', onSubmit);
+      if (entryCodeCancel) entryCodeCancel.addEventListener('click', onCancel);
+    });
+  }
+  initAudienceThemeControl();
+
+  async function ensureAudienceAccess(){
+    let attempts = 0;
+    while (attempts < 3) {
+      attempts += 1;
+      try {
+        const res = await fetch(withSession('/api/audience/access/status'));
+        if (!res.ok) throw new Error('status fetch failed');
+        const status = await res.json();
+        if (!status.enabled || status.authorized) return true;
+      } catch (err) {
+        return false;
+      }
+      const entered = await requestEntryCode();
+      if (!entered) return false;
+      persistAudienceCode(entered.replace(/[^a-z]/gi, '').slice(0, 5).toLowerCase());
+    }
+    return false;
+  }
+
+  const slideLabel = $('slideLabel');
+  const prevBtn = $('prevBtn');
+  const nextBtn = $('nextBtn');
+  const resetBtn = $('resetBtn');
+  const submitBtn= $('submitBtn');
+  const followPresenterEl = $('followPresenter');
+  const doneBtn = $('doneBtn');
+  const annotateToggleBtn = $('annotateToggleBtn');
+  const clearAnnotationsBtn = $('clearAnnotationsBtn');
+  const chatEl  = $('chat');
+  const userBadge = $('userBadge');
+  const changeNameBtn = $('changeNameBtn');
+  const identityOverlay = $('identityOverlay');
+  const nameForm = $('nameForm');
+  const nameInput = $('nameInput');
+  const entryCodeOverlay = $('entryCodeOverlay');
+  const entryCodeForm = $('entryCodeForm');
+  const entryCodeInput = $('entryCodeInput');
+  const entryCodeCancel = $('entryCodeCancel');
+  const slideNotice = $('slideNotice');
+  let slideNoticeTimer = null;
+
+  let slides = [];          
+  let audienceIndex = 0;  
+  let maxRevealed = 0;          
+  let presenterIndex = 0;         
+  let activeSlideId = null;
+  let slideEnteredAt = null;
+  const interactionBuffer = new Map();
+  let interactionFlushTimer = null;
+  let suppressAnalyticsUntil = 0;
+  let followPresenter = true;
+  const doneStateBySlide = new Map();
+  const interactionKindsBySlide = new Map();
+  let presencePingTimer = null;
+  let analyticsEnabled = true;
+
+  // Current slide runtime pieces
+  let plotlyGD = null;
+  let lastRelayout = null;
+  let lastSelectedByTrace = {};
+  let plotlyVisibility = [];
+  let annotationMode = false;
+  let annotationLayer = null;
+  let annotationCanvas = null;
+  let annotationCtx = null;
+  let annotationStroke = null;
+  let annotationResizeObserver = null;
+  let currentAnnotations = { version: 1, strokes: [] };
+  // D3 context for state capture
+  window._d3_ctx = null;
+
+  // Sidebar submissions cache for all slides
+  const submissions = [];
+  const USER_KEY = 'vizsync:user_id';
+  const TOKEN_KEY = 'vizsync:user_token';
+  let userId = (function(){
+    try { return localStorage.getItem(USER_KEY) || ''; }
+    catch (err) { return ''; }
+  })();
+  let userToken = (function(){
+    try { return localStorage.getItem(TOKEN_KEY) || ''; }
+    catch (err) { return ''; }
+  })();
+
+  // Minimal deep clone to keep slide payloads pristine between renders
+  function clonePayload(obj){
+    if (obj == null) return obj;
+    if (typeof structuredClone === 'function') {
+      try { return structuredClone(obj); } catch (err) { /* fall back */ }
+    }
+    try {
+      return JSON.parse(JSON.stringify(obj));
+    } catch (err) {
+      if (Array.isArray(obj)) return obj.slice();
+      if (typeof obj === 'object') return Object.assign({}, obj);
+      return obj;
+    }
+  }
+  function emptyAnnotations(){
+    return { version: 1, strokes: [] };
+  }
+  function cloneAnnotations(source){
+    if (!source || typeof source !== 'object' || !Array.isArray(source.strokes)) return emptyAnnotations();
+    return {
+      version: 1,
+      strokes: source.strokes.map(function(st){
+        const color = typeof st?.color === 'string' ? st.color : '#ef4444';
+        const width = Number(st?.width) > 0 ? Number(st.width) : 3;
+        const points = Array.isArray(st?.points) ? st.points.map(function(p){
+          return [Number(p?.[0]) || 0, Number(p?.[1]) || 0];
+        }).filter(function(p){ return p[0] >= 0 && p[0] <= 1 && p[1] >= 0 && p[1] <= 1; }) : [];
+        return { color: color, width: width, points: points };
+      }).filter(function(st){ return st.points.length > 0; })
+    };
+  }
+  function applyAnnotationsFromState(statePayload){
+    currentAnnotations = cloneAnnotations(statePayload?.annotations);
+    renderAnnotations();
+    syncAnnotationControls();
+  }
+  function syncAnnotationControls(){
+    const slide = currentSlide();
+    const narrative = isNarrativeSlide(slide);
+    if (annotateToggleBtn) {
+      annotateToggleBtn.hidden = narrative;
+      annotateToggleBtn.disabled = narrative;
+    }
+    if (!clearAnnotationsBtn) return;
+    const hasAnnotations = !!(currentAnnotations && Array.isArray(currentAnnotations.strokes) && currentAnnotations.strokes.length);
+    clearAnnotationsBtn.hidden = narrative || !hasAnnotations;
+    clearAnnotationsBtn.disabled = narrative || !hasAnnotations;
+    if (narrative && annotationMode) {
+      annotationMode = false;
+      syncAnnotationModeUI();
+    }
+  }
+  function ensureAnnotationLayer(){
+    const chartEl = $('chart');
+    if (!chartEl) return;
+    annotationLayer = chartEl.querySelector('.annotation-layer');
+    annotationCanvas = annotationLayer ? annotationLayer.querySelector('canvas') : null;
+    if (!annotationLayer) {
+      annotationLayer = document.createElement('div');
+      annotationLayer.className = 'annotation-layer';
+      annotationCanvas = document.createElement('canvas');
+      annotationLayer.appendChild(annotationCanvas);
+      chartEl.appendChild(annotationLayer);
+      annotationCanvas.addEventListener('pointerdown', onAnnotationPointerDown);
+      annotationCanvas.addEventListener('pointermove', onAnnotationPointerMove);
+      annotationCanvas.addEventListener('pointerup', onAnnotationPointerUp);
+      annotationCanvas.addEventListener('pointercancel', onAnnotationPointerUp);
+    }
+    if (!annotationResizeObserver && window.ResizeObserver) {
+      annotationResizeObserver = new ResizeObserver(function(){
+        resizeAnnotationCanvas();
+      });
+      annotationResizeObserver.observe(chartEl);
+    }
+    resizeAnnotationCanvas();
+    syncAnnotationModeUI();
+  }
+  function resizeAnnotationCanvas(){
+    if (!annotationCanvas || !annotationLayer) return;
+    const rect = annotationLayer.getBoundingClientRect();
+    const width = Math.max(1, Math.floor(rect.width));
+    const height = Math.max(1, Math.floor(rect.height));
+    if (annotationCanvas.width !== width || annotationCanvas.height !== height) {
+      annotationCanvas.width = width;
+      annotationCanvas.height = height;
+    }
+    annotationCtx = annotationCanvas.getContext('2d');
+    renderAnnotations();
+  }
+  function drawStroke(stroke){
+    if (!annotationCtx || !stroke || !Array.isArray(stroke.points) || !stroke.points.length) return;
+    const width = annotationCanvas.width || 1;
+    const height = annotationCanvas.height || 1;
+    annotationCtx.save();
+    annotationCtx.strokeStyle = stroke.color || '#ef4444';
+    annotationCtx.lineWidth = Number(stroke.width) > 0 ? Number(stroke.width) : 3;
+    annotationCtx.lineJoin = 'round';
+    annotationCtx.lineCap = 'round';
+    const p0 = stroke.points[0];
+    annotationCtx.beginPath();
+    annotationCtx.moveTo(p0[0] * width, p0[1] * height);
+    for (let i = 1; i < stroke.points.length; i++) {
+      const p = stroke.points[i];
+      annotationCtx.lineTo(p[0] * width, p[1] * height);
+    }
+    if (stroke.points.length === 1) {
+      annotationCtx.lineTo((p0[0] * width) + 0.1, (p0[1] * height) + 0.1);
+    }
+    annotationCtx.stroke();
+    annotationCtx.restore();
+  }
+  function renderAnnotations(){
+    if (!annotationCanvas || !annotationCtx) return;
+    annotationCtx.clearRect(0, 0, annotationCanvas.width, annotationCanvas.height);
+    const strokes = currentAnnotations?.strokes || [];
+    strokes.forEach(drawStroke);
+    if (annotationStroke) drawStroke(annotationStroke);
+    syncAnnotationControls();
+  }
+  function pointerToNormalized(ev){
+    if (!annotationCanvas) return null;
+    const rect = annotationCanvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const x = (ev.clientX - rect.left) / rect.width;
+    const y = (ev.clientY - rect.top) / rect.height;
+    return [Math.max(0, Math.min(1, x)), Math.max(0, Math.min(1, y))];
+  }
+  function onAnnotationPointerDown(ev){
+    if (!annotationMode || !annotationCanvas) return;
+    ev.preventDefault();
+    const pt = pointerToNormalized(ev);
+    if (!pt) return;
+    annotationStroke = { color: '#ef4444', width: 3, points: [pt] };
+    annotationCanvas.setPointerCapture(ev.pointerId);
+    renderAnnotations();
+  }
+  function onAnnotationPointerMove(ev){
+    if (!annotationMode || !annotationStroke) return;
+    ev.preventDefault();
+    const pt = pointerToNormalized(ev);
+    if (!pt) return;
+    annotationStroke.points.push(pt);
+    renderAnnotations();
+  }
+  function onAnnotationPointerUp(ev){
+    if (!annotationMode || !annotationStroke) return;
+    ev.preventDefault();
+    const pt = pointerToNormalized(ev);
+    if (pt) annotationStroke.points.push(pt);
+    if (!currentAnnotations || !Array.isArray(currentAnnotations.strokes)) currentAnnotations = emptyAnnotations();
+    if (annotationStroke.points.length) {
+      currentAnnotations.strokes.push(annotationStroke);
+      noteInteraction('annotate:draw');
+    }
+    annotationStroke = null;
+    try { if (annotationCanvas && annotationCanvas.hasPointerCapture(ev.pointerId)) annotationCanvas.releasePointerCapture(ev.pointerId); } catch (err) { /* noop */ }
+    renderAnnotations();
+  }
+  function syncAnnotationModeUI(){
+    if (annotateToggleBtn) annotateToggleBtn.classList.toggle('annotate-active', annotationMode);
+    if (annotationLayer) annotationLayer.style.pointerEvents = annotationMode ? 'auto' : 'none';
+    syncAnnotationControls();
+  }
+
+  function randomToken(){
+    if (window.crypto?.randomUUID) return window.crypto.randomUUID();
+    if (window.crypto?.getRandomValues) {
+      const arr = new Uint32Array(4);
+      window.crypto.getRandomValues(arr);
+      return Array.from(arr).map(n => n.toString(36)).join('');
+    }
+    return 'vs-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+  }
+
+  function captureAxisRangesFromGD(gd){
+    const layout = gd?.layout || {};
+    const ranges = {};
+    Object.keys(layout).forEach(function(key){
+      if (!/^([xy]axis)([0-9]+)?$/i.test(key)) return;
+      const axis = layout[key];
+      if (axis && Array.isArray(axis.range)) {
+        ranges[`${key}.range[0]`] = axis.range[0];
+        ranges[`${key}.range[1]`] = axis.range[1];
+      }
+    });
+    return ranges;
+  }
+  function normalizeVisibility(value){
+    if (value === 'legendonly') return 'legendonly';
+    if (value === false) return false;
+    return true;
+  }
+  function normalizeSelectionValue(value){
+    if (value == null) return null;
+    if (Array.isArray(value)) {
+      if (!value.length) return null;
+      const cleaned = [];
+      const seen = new Set();
+      for (let i=0; i<value.length; i++) {
+        const raw = value[i];
+        const num = typeof raw === 'number' ? raw : Number(raw);
+        if (!Number.isFinite(num) || seen.has(num)) continue;
+        seen.add(num);
+        cleaned.push(num);
+      }
+      cleaned.sort((a, b) => a - b);
+      return cleaned.length ? cleaned : null;
+    }
+    return value;
+  }
+  function selectionsEqual(a, b){
+    if (a === b) return true;
+    const aNull = a == null || (Array.isArray(a) && !a.length);
+    const bNull = b == null || (Array.isArray(b) && !b.length);
+    if (aNull && bNull) return true;
+    if (Array.isArray(a) && Array.isArray(b)) {
+      if (a.length !== b.length) return false;
+      for (let i=0; i<a.length; i++) {
+        if (a[i] !== b[i]) return false;
+      }
+      return true;
+    }
+    return false;
+  }
+  function syncSelectionSnapshot(gd, snapshot){
+    if (!gd) return {};
+    const traces = gd.data || [];
+    const normalized = {};
+    const prev = lastSelectedByTrace || {};
+    for (let i=0; i<traces.length; i++) {
+      const raw = snapshot && Object.prototype.hasOwnProperty.call(snapshot, i) ? snapshot[i] : null;
+      const val = normalizeSelectionValue(raw);
+      const before = Object.prototype.hasOwnProperty.call(prev, i) ? prev[i] : null;
+      if (!selectionsEqual(before, val)) {
+        Plotly.restyle(gd, {selectedpoints: [val]}, [i]);
+      }
+      if (val != null) {
+        normalized[i] = Array.isArray(val) ? val.slice() : val;
+      }
+    }
+    return normalized;
+  }
+  function linkedKeysFromPoints(gd, points){
+    const keys = new Set();
+    if (!gd || !Array.isArray(points)) return keys;
+    const traces = gd.data || [];
+    points.forEach(function(p){
+      if (!p) return;
+      const trace = traces[p.curveNumber];
+      if (!trace) return;
+      if (p.id != null) {
+        keys.add(String(p.id));
+        return;
+      }
+      const ids = Array.isArray(trace.ids) ? trace.ids : null;
+      if (ids && ids[p.pointIndex] != null) {
+        keys.add(String(ids[p.pointIndex]));
+        return;
+      }
+      let row = Array.isArray(p.customdata) ? p.customdata : null;
+      if (!row && Array.isArray(trace.customdata)) {
+        row = trace.customdata[p.pointIndex] || null;
+      }
+      const meta = trace && typeof trace.meta === 'object' ? trace.meta : null;
+      const linkIdx = meta && typeof meta.vs_link_field === 'number' ? meta.vs_link_field : null;
+      if (linkIdx !== null && row && row[linkIdx] !== undefined && row[linkIdx] !== null) {
+        keys.add(String(row[linkIdx]));
+      }
+    });
+    return keys;
+  }
+  function indexesForLinkedKeys(trace, keys){
+    if (!trace || !keys || !keys.size) return null;
+    const matches = [];
+    const seen = new Set();
+    const ids = Array.isArray(trace.ids) ? trace.ids : null;
+    if (ids) {
+      for (let i=0; i<ids.length; i++) {
+        const idVal = ids[i];
+        if (idVal == null) continue;
+        const key = String(idVal);
+        if (keys.has(key)) {
+          matches.push(i);
+          seen.add(i);
+        }
+      }
+    }
+    const meta = trace && typeof trace.meta === 'object' ? trace.meta : null;
+    const linkIdx = meta && typeof meta.vs_link_field === 'number' ? meta.vs_link_field : null;
+    const custom = Array.isArray(trace.customdata) ? trace.customdata : null;
+    if (linkIdx !== null && custom) {
+      for (let i=0; i<custom.length; i++) {
+        if (seen.has(i)) continue;
+        const row = custom[i];
+        if (!row) continue;
+        const raw = row[linkIdx];
+        if (raw == null) continue;
+        const key = String(raw);
+        if (keys.has(key)) {
+          matches.push(i);
+          seen.add(i);
+        }
+      }
+    }
+    return matches.length ? matches : null;
+  }
+  function sanitizeFigureLayout(layout){
+    const cleaned = clonePayload(layout || {});
+    if (cleaned && typeof cleaned === 'object') {
+      delete cleaned.width;
+      delete cleaned.height;
+      cleaned.autosize = true;
+    }
+    return cleaned;
+  }
+  function capturePlotlyFigure(gd){
+    if (!gd) return null;
+    try {
+      if (Plotly?.Plots?.graphJson) {
+        const fig = Plotly.Plots.graphJson(gd);
+        if (fig && typeof fig === 'object') {
+          fig.layout = sanitizeFigureLayout(fig.layout);
+        }
+        return fig;
+      }
+    } catch (err) { /* ignore */ }
+    try {
+      return {
+        data: JSON.parse(JSON.stringify(gd.data || [])),
+        layout: sanitizeFigureLayout(JSON.parse(JSON.stringify(gd.layout || {}))),
+        config: {},
+      };
+    } catch (err2) {
+      return null;
+    }
+  }
+  function isResizeOnlyRelayout(ev){
+    if (!ev || typeof ev !== 'object') return false;
+    const keys = Object.keys(ev);
+    if (!keys.length) return false;
+    const resizeKeys = new Set([
+      'autosize',
+      'width',
+      'height',
+      'xaxis.autorange',
+      'yaxis.autorange',
+      'xaxis2.autorange',
+      'yaxis2.autorange'
+    ]);
+    return keys.every(function(k){ return resizeKeys.has(k); });
+  }
+  function runPlotlyCommand(gd, method, args){
+    const cmd = (method || 'update').toLowerCase();
+    const callArgs = Array.isArray(args) ? args : [];
+    try {
+      if (cmd === 'restyle') {
+        Plotly.restyle(gd, callArgs[0] || {}, callArgs[1]);
+      } else if (cmd === 'relayout') {
+        Plotly.relayout(gd, callArgs[0] || {}, callArgs[1]);
+      } else if (cmd === 'animate') {
+        Plotly.animate(gd, callArgs[0] || null, callArgs[1] || {});
+      } else {
+        Plotly.update(gd, callArgs[0] || {}, callArgs[1] || {}, callArgs[2]);
+      }
+    } catch (err) { /* noop */ }
+  }
+  function triggerMenuButton(gd, menuIndex, activeIndex){
+    const menu = (gd._fullLayout?.updatemenus || [])[menuIndex];
+    const button = menu?.buttons?.[activeIndex];
+    if (!button) return;
+    runPlotlyCommand(gd, button.method, button.args);
+    if (button.args2) runPlotlyCommand(gd, button.method, button.args2);
+  }
+  function triggerSliderStep(gd, sliderIndex, activeIndex){
+    const slider = (gd._fullLayout?.sliders || [])[sliderIndex];
+    const step = slider?.steps?.[activeIndex];
+    if (!step) return;
+    runPlotlyCommand(gd, step.method, step.args);
+    if (step.args2) runPlotlyCommand(gd, step.method, step.args2);
+  }
+  function capturePlotlyControls(gd){
+    const layout = gd?.layout || {};
+    const controls = {};
+    if (Array.isArray(layout.updatemenus) && layout.updatemenus.length) {
+      controls.updatemenus = layout.updatemenus.map(menu => ({
+        active: typeof menu?.active === 'number' ? menu.active : null
+      }));
+    }
+    if (Array.isArray(layout.sliders) && layout.sliders.length) {
+      controls.sliders = layout.sliders.map(slider => ({
+        active: typeof slider?.active === 'number' ? slider.active : null
+      }));
+    }
+    if (controls.updatemenus || controls.sliders) return controls;
+    return null;
+  }
+  function applyPlotlyControls(gd, controls){
+    if (!gd || !controls) return;
+    const relayout = {};
+    if (Array.isArray(controls.updatemenus)) {
+      controls.updatemenus.forEach(function(menu, idx){
+        if (menu && typeof menu.active === 'number') {
+          relayout[`updatemenus[${idx}].active`] = menu.active;
+          triggerMenuButton(gd, idx, menu.active);
+        }
+      });
+    }
+    if (Array.isArray(controls.sliders)) {
+      controls.sliders.forEach(function(slider, idx){
+        if (slider && typeof slider.active === 'number') {
+          relayout[`sliders[${idx}].active`] = slider.active;
+          triggerSliderStep(gd, idx, slider.active);
+        }
+      });
+    }
+    if (Object.keys(relayout).length) {
+      Plotly.relayout(gd, relayout);
+    }
+  }
+  function persistUserToken(token){
+    try {
+      localStorage.setItem(TOKEN_KEY, token);
+    } catch (err) { /* no-op */ }
+  }
+  if (!userToken) {
+    userToken = randomToken();
+    persistUserToken(userToken);
+  }
+
+  function sanitizeName(value){
+    return (value || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  }
+  function isNarrativeSlide(slide){
+    return !!(slide && (slide.kind === 'title' || slide.kind === 'section' || slide.layout === 'title-only' || slide.layout === 'section-only'));
+  }
+  function persistUserName(name){
+    try {
+      if (name) localStorage.setItem(USER_KEY, name);
+      else localStorage.removeItem(USER_KEY);
+    } catch (err) { /* no-op */ }
+  }
+  function updateUserBadge(){
+    if (!userBadge) return;
+    if (userId) {
+      userBadge.textContent = 'You are ' + userId;
+      submitBtn.disabled = !!(currentSlide() && isNarrativeSlide(currentSlide()));
+      if (changeNameBtn) changeNameBtn.textContent = 'Change name';
+    } else {
+      userBadge.textContent = 'Enter your name to submit';
+      submitBtn.disabled = true;
+      if (changeNameBtn) changeNameBtn.textContent = 'Set name';
+    }
+  }
+  function openIdentityPrompt(prefill){
+    if (!identityOverlay) return;
+    identityOverlay.hidden = false;
+    identityOverlay.setAttribute('aria-hidden', 'false');
+    setTimeout(function(){
+      if (nameInput) {
+        nameInput.value = prefill || '';
+        nameInput.focus();
+        nameInput.select();
+      }
+    }, 0);
+  }
+  function closeIdentityPrompt(){
+    if (!identityOverlay) return;
+    identityOverlay.hidden = true;
+    identityOverlay.setAttribute('aria-hidden', 'true');
+  }
+  if (changeNameBtn) {
+    changeNameBtn.addEventListener('click', function(){
+      openIdentityPrompt(userId);
+    });
+  }
+  if (nameForm) {
+    nameForm.addEventListener('submit', function(ev){
+      ev.preventDefault();
+      const nextName = sanitizeName(nameInput?.value);
+      if (!nextName) {
+        if (nameInput) nameInput.focus();
+        return;
+      }
+      userId = nextName;
+      persistUserName(userId);
+      updateUserBadge();
+      closeIdentityPrompt();
+    });
+  }
+  updateUserBadge();
+  if (!userId) openIdentityPrompt('');
+
+  // --- Helpers ---
+  function setNavButtons(){
+    if (!slides.length) {
+      prevBtn.disabled = true;
+      nextBtn.disabled = true;
+      return;
+    }
+    const revealLimit = Math.min(
+      typeof maxRevealed === 'number' ? maxRevealed : 0,
+      slides.length - 1
+    );
+    prevBtn.disabled = (audienceIndex <= 0);
+    nextBtn.disabled = !(audienceIndex < revealLimit);
+  }
+  function setInteractionButtonsForSlide(slide){
+    const isTitleOnly = isNarrativeSlide(slide);
+    const st = getDoneState(slide?.id);
+    const showReset = !!(slide && st.interacted && !isTitleOnly);
+    const showSubmit = !!(slide && st.interacted && !isTitleOnly && !st.submitted);
+    if (resetBtn) {
+      resetBtn.hidden = !showReset;
+      resetBtn.disabled = !showReset;
+    }
+    if (submitBtn) {
+      submitBtn.hidden = !showSubmit;
+      submitBtn.disabled = !showSubmit || !userId;
+    }
+    syncAnnotationControls();
+  }
+  function clampToRevealed(idx){
+    if (!slides.length) return 0;
+    const limit = Math.min(
+      typeof maxRevealed === 'number' ? maxRevealed : slides.length - 1,
+      slides.length - 1
+    );
+    return Math.max(0, Math.min(idx, limit));
+  }
+  function hideSlideNotice(){
+    if (slideNoticeTimer) {
+      clearTimeout(slideNoticeTimer);
+      slideNoticeTimer = null;
+    }
+    if (slideNotice) slideNotice.hidden = true;
+  }
+  function renderSlideNoticeContent(idx){
+    if (!slideNotice) return;
+    slideNotice.innerHTML = '';
+    const prefix = document.createElement('span');
+    prefix.textContent = 'Presenter moved to';
+    const link = document.createElement('button');
+    link.type = 'button';
+    link.className = 'notice-link';
+    link.textContent = `Slide ${idx + 1}`;
+    link.addEventListener('click', function(ev){
+      ev.preventDefault();
+      jumpToPresenterSlide(idx);
+    });
+    slideNotice.append(prefix, document.createTextNode(' '));
+    slideNotice.append(link);
+  }
+  function showSlideNotice(idx){
+    if (!slideNotice || !slides.length) return;
+    if (slideNoticeTimer) {
+      clearTimeout(slideNoticeTimer);
+      slideNoticeTimer = null;
+    }
+    renderSlideNoticeContent(idx);
+    slideNotice.classList.toggle('alert', audienceIndex !== idx);
+    slideNotice.hidden = false;
+    if (audienceIndex === idx) {
+      slideNoticeTimer = window.setTimeout(hideSlideNotice, 4500);
+    }
+  }
+  function maybeDismissNoticeOnSync(){
+    if (!slideNotice || slideNotice.hidden || audienceIndex !== presenterIndex) return;
+    slideNotice.classList.remove('alert');
+    slideNotice.textContent = `Now viewing Slide ${audienceIndex + 1} with the presenter.`;
+    if (slideNoticeTimer) clearTimeout(slideNoticeTimer);
+    slideNoticeTimer = window.setTimeout(hideSlideNotice, 3000);
+  }
+  function jumpToPresenterSlide(idx){
+    const target = clampToRevealed(idx);
+    if (target === audienceIndex) {
+      maybeDismissNoticeOnSync();
+      return;
+    }
+    audienceIndex = target;
+    onSlideChangedLocally();
+    hideSlideNotice();
+  }
+  function labelFor(idx){
+    const s = slides[idx];
+    return s ? ('Slide ' + (idx+1) + ': ' + s.title) : 'Slide ' + (idx+1);
+  }
+  function currentSlide(){
+    if (!slides.length) return null;
+    const nextIdx = clampToRevealed(audienceIndex);
+    if (nextIdx !== audienceIndex) {
+      audienceIndex = nextIdx;
+      setNavButtons();
+    }
+    return slides[nextIdx];
+  }
+
+  function beginSlideTimerFor(slide){
+    const slideId = slide?.id;
+    if (slideId && slideId === activeSlideId) {
+      slideEnteredAt = perfNow();
+      return;
+    }
+    flushInteractions(false);
+    flushSlideTimer(false);
+    if (!slideId) {
+      activeSlideId = null;
+      slideEnteredAt = null;
+      return;
+    }
+    activeSlideId = slideId;
+    slideEnteredAt = perfNow();
+  }
+  function flushSlideTimer(useBeacon){
+    if (!activeSlideId || slideEnteredAt == null) {
+      activeSlideId = null;
+      slideEnteredAt = null;
+      return;
+    }
+    const slideId = activeSlideId;
+    const duration = perfNow() - slideEnteredAt;
+    activeSlideId = null;
+    slideEnteredAt = null;
+    if (duration < 250) return;
+    sendTimeSample(slideId, duration, useBeacon);
+  }
+  function sendTimeSample(slideId, durationMs, useBeacon){
+    if (!analyticsEnabled) return;
+    if (!slideId || !durationMs || durationMs <= 0) return;
+    const payload = JSON.stringify({
+      slide_id: slideId,
+      duration_ms: Math.round(durationMs),
+      user_token: userToken || null,
+      user_id: userId || 'anon'
+    });
+    if (useBeacon && navigator.sendBeacon) {
+      navigator.sendBeacon(withSession('/api/analytics/time'), new Blob([payload], {type: 'application/json'}));
+      return;
+    }
+    fetch(withSession('/api/analytics/time'), {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: payload,
+      keepalive: useBeacon === true
+    }).catch(() => {});
+  }
+  function sendPresence(slideId, useBeacon){
+    if (!analyticsEnabled) return;
+    if (!userToken) return;
+    const payload = JSON.stringify({
+      slide_id: slideId || null,
+      user_token: userToken
+    });
+    if (useBeacon && navigator.sendBeacon) {
+      navigator.sendBeacon(withSession('/api/analytics/presence'), new Blob([payload], {type: 'application/json'}));
+      return;
+    }
+    fetch(withSession('/api/analytics/presence'), {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: payload,
+      keepalive: useBeacon === true
+    }).catch(() => {});
+  }
+  function startPresencePings(){
+    if (!analyticsEnabled) return;
+    if (presencePingTimer) return;
+    presencePingTimer = window.setInterval(function(){
+      const slide = currentSlide();
+      if (document.hidden || !slide || !slide.id) return;
+      sendPresence(slide.id, false);
+    }, 5000);
+  }
+  function stopPresencePings(){
+    if (!presencePingTimer) return;
+    clearInterval(presencePingTimer);
+    presencePingTimer = null;
+  }
+  function getDoneState(slideId){
+    if (!slideId) return {interacted: false, done: false, submitted: false};
+    return doneStateBySlide.get(slideId) || {interacted: false, done: false, submitted: false};
+  }
+  function updateDoneButtonForCurrentSlide(){
+    if (!doneBtn) return;
+    const slide = currentSlide();
+    const st = getDoneState(slide?.id);
+    const show = !!(slide && st.interacted && !st.done && !isNarrativeSlide(slide));
+    doneBtn.classList.toggle('visible', show);
+    doneBtn.classList.toggle('done', false);
+    doneBtn.textContent = 'Done';
+    doneBtn.disabled = !show;
+  }
+  function postDoneStatus(slideId, done){
+    if (!analyticsEnabled) return;
+    if (!slideId || !userToken) return;
+    fetch(withSession('/api/analytics/done'), {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        slide_id: slideId,
+        user_token: userToken,
+        done: !!done
+      })
+    }).catch(function(){});
+  }
+  function markInteracted(slideId){
+    if (!slideId) return;
+    const prev = getDoneState(slideId);
+    const next = { interacted: true, done: false, submitted: false };
+    doneStateBySlide.set(slideId, next);
+    if (prev.done) {
+      postDoneStatus(slideId, false);
+    }
+    if (currentSlide()?.id === slideId) {
+      setInteractionButtonsForSlide(currentSlide());
+      updateDoneButtonForCurrentSlide();
+    }
+  }
+  function recordInteractionKind(slideId, kind){
+    if (!slideId || !kind) return;
+    const current = interactionKindsBySlide.get(slideId) || {};
+    const label = String(kind);
+    current[label] = (current[label] || 0) + 1;
+    interactionKindsBySlide.set(slideId, current);
+  }
+  function hasNonAnnotationInteractions(slideId){
+    if (!slideId) return false;
+    const kinds = interactionKindsBySlide.get(slideId);
+    if (!kinds) return false;
+    return Object.keys(kinds).some(function(label){
+      return (kinds[label] || 0) > 0 && !label.startsWith('annotate:');
+    });
+  }
+  function noteInteraction(kind){
+    if (analyticsEventsSuppressed()) return;
+    if (followPresenter) {
+      followPresenter = false;
+      if (followPresenterEl) followPresenterEl.checked = false;
+    }
+    const slide = currentSlide();
+    if (!slide || !slide.id) return;
+    const entry = interactionBuffer.get(slide.id) || { slide_id: slide.id, counts: {} };
+    const label = kind || 'unknown';
+    entry.counts[label] = (entry.counts[label] || 0) + 1;
+    interactionBuffer.set(slide.id, entry);
+    recordInteractionKind(slide.id, label);
+    markInteracted(slide.id);
+    scheduleInteractionFlush();
+  }
+  if (followPresenterEl) {
+    followPresenter = !!followPresenterEl.checked;
+    followPresenterEl.addEventListener('change', function(){
+      followPresenter = !!followPresenterEl.checked;
+      if (followPresenter) {
+        jumpToPresenterSlide(presenterIndex);
+      }
+    });
+  }
+  if (doneBtn) {
+    doneBtn.addEventListener('click', function(){
+      markDoneForCurrentSlide();
+    });
+  }
+  function markDoneForCurrentSlide(){
+      const slide = currentSlide();
+      if (!slide || !slide.id) return;
+      const st = getDoneState(slide.id);
+      if (!st.interacted || st.done) return;
+      doneStateBySlide.set(slide.id, { interacted: true, done: true, submitted: !!st.submitted });
+      followPresenter = true;
+      if (followPresenterEl) followPresenterEl.checked = true;
+      setInteractionButtonsForSlide(slide);
+      updateDoneButtonForCurrentSlide();
+      jumpToPresenterSlide(presenterIndex);
+      postDoneStatus(slide.id, true);
+  }
+  function scheduleInteractionFlush(){
+    if (interactionFlushTimer) return;
+    interactionFlushTimer = window.setTimeout(function(){
+      flushInteractions(false);
+    }, 1500);
+  }
+  function flushInteractions(useBeacon){
+    if (!analyticsEnabled) {
+      interactionBuffer.clear();
+      return;
+    }
+    if (interactionFlushTimer) {
+      clearTimeout(interactionFlushTimer);
+      interactionFlushTimer = null;
+    }
+    if (!interactionBuffer.size) return;
+    const events = Array.from(interactionBuffer.values()).map(function(entry){
+      return { slide_id: entry.slide_id, counts: Object.assign({}, entry.counts) };
+    });
+    interactionBuffer.clear();
+    const payload = JSON.stringify({
+      events: events,
+      user_token: userToken || null,
+      user_id: userId || 'anon'
+    });
+    if (useBeacon && navigator.sendBeacon) {
+      navigator.sendBeacon(withSession('/api/analytics/interaction'), new Blob([payload], {type: 'application/json'}));
+      return;
+    }
+    fetch(withSession('/api/analytics/interaction'), {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: payload,
+      keepalive: useBeacon === true
+    }).catch(() => {});
+  }
+  function suppressAnalyticsFor(ms){
+    const delay = typeof ms === 'number' ? Math.max(0, ms) : 0;
+    suppressAnalyticsUntil = Math.max(suppressAnalyticsUntil, Date.now() + delay);
+  }
+  function analyticsEventsSuppressed(){
+    return !analyticsEnabled || Date.now() < suppressAnalyticsUntil;
+  }
+  function applyAnalyticsEnabledState(enabled){
+    analyticsEnabled = !!enabled;
+    if (!analyticsEnabled) {
+      if (interactionFlushTimer) {
+        clearTimeout(interactionFlushTimer);
+        interactionFlushTimer = null;
+      }
+      interactionBuffer.clear();
+      stopPresencePings();
+    } else {
+      const slide = currentSlide();
+      if (slide?.id) sendPresence(slide.id, false);
+      startPresencePings();
+    }
+  }
+  function perfNow(){
+    return (typeof performance !== 'undefined' && typeof performance.now === 'function')
+      ? performance.now()
+      : Date.now();
+  }
+
+  function escapeHtml(text){
+    if (text == null) return '';
+    return text.replace(/[&<>"']/g, function(ch){
+      return ({
+        "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+      })[ch] || ch;
+    });
+  }
+  function formatSubmissionAge(ts){
+    const num = Number(ts);
+    if (!Number.isFinite(num) || num <= 0) return '';
+    const nowSec = Date.now() / 1000;
+    const minutes = Math.max(0, Math.floor((nowSec - num) / 60));
+    return `${minutes} min ago`;
+  }
+  function hashString(value){
+    let h = 2166136261;
+    const s = String(value || '');
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+  function stateMetrics(state){
+    const payload = state && typeof state === 'object' ? state : {};
+    const vis = Array.isArray(payload?.restyle?.visible) ? payload.restyle.visible : [];
+    const visOn = vis.length ? vis.filter(v => v !== false && v !== 'legendonly').length / vis.length : 0.5;
+    const selCount = payload?.selectedpoints && typeof payload.selectedpoints === 'object'
+      ? Object.values(payload.selectedpoints).reduce(function(acc, arr){
+          return acc + (Array.isArray(arr) ? arr.length : 0);
+        }, 0)
+      : 0;
+    const relayoutKeys = payload?.relayout && typeof payload.relayout === 'object' ? Object.keys(payload.relayout).length : 0;
+    const annotations = Array.isArray(payload?.annotations?.strokes) ? payload.annotations.strokes.length : 0;
+    const filterX = Number(payload?.filter?.xmin);
+    return {
+      zoom: Math.min(1, relayoutKeys / 8),
+      selection: Math.min(1, selCount / 20),
+      visible: Math.max(0, Math.min(1, visOn)),
+      annotations: Math.min(1, annotations / 10),
+      filter: Number.isFinite(filterX) ? Math.max(0, Math.min(1, (filterX + 10) / 20)) : 0.5
+    };
+  }
+  function thumbnailSVGForState(state){
+    const m = stateMetrics(state);
+    const seed = hashString(JSON.stringify(state || {}));
+    const hue = seed % 360;
+    const heights = [
+      4 + Math.round(m.zoom * 18),
+      4 + Math.round(m.selection * 18),
+      4 + Math.round(m.visible * 18),
+      4 + Math.round(m.annotations * 18),
+      4 + Math.round(m.filter * 18),
+    ];
+    const bars = heights.map(function(h, i){
+      const x = 5 + (i * 7);
+      const y = 26 - h;
+      return `<rect x="${x}" y="${y}" width="5" height="${h}" rx="1.2" fill="hsl(${(hue + i * 14) % 360} 70% 50%)"></rect>`;
+    }).join('');
+    return `<svg viewBox="0 0 44 30" aria-hidden="true" focusable="false">
+      <rect x="0.5" y="0.5" width="43" height="29" rx="4" fill="hsl(${hue} 45% 97%)" stroke="hsl(${hue} 30% 78%)"></rect>
+      ${bars}
+    </svg>`;
+  }
+  function drawAnnotationsToCanvas(ctx, annotations, width, height){
+    if (!ctx || !annotations || !Array.isArray(annotations.strokes)) return;
+    annotations.strokes.forEach(function(stroke){
+      if (!stroke || !Array.isArray(stroke.points) || !stroke.points.length) return;
+      const lineWidth = Math.max(1.5, (Number(stroke.width) || 3) * (width / 900));
+      ctx.save();
+      ctx.strokeStyle = stroke.color || '#ef4444';
+      ctx.lineWidth = lineWidth;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      const p0 = stroke.points[0];
+      ctx.beginPath();
+      ctx.moveTo(p0[0] * width, p0[1] * height);
+      for (let i = 1; i < stroke.points.length; i++) {
+        const p = stroke.points[i];
+        ctx.lineTo(p[0] * width, p[1] * height);
+      }
+      if (stroke.points.length === 1) {
+        ctx.lineTo((p0[0] * width) + 0.1, (p0[1] * height) + 0.1);
+      }
+      ctx.stroke();
+      ctx.restore();
+    });
+  }
+  function loadImage(src){
+    return new Promise(function(resolve, reject){
+      const img = new Image();
+      img.onload = function(){ resolve(img); };
+      img.onerror = reject;
+      img.src = src;
+    });
+  }
+  async function captureD3AsDataUrl(){
+    const svgEl = $('chart')?.querySelector('svg');
+    if (!svgEl) return null;
+    const clone = svgEl.cloneNode(true);
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    clone.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
+    const xml = new XMLSerializer().serializeToString(clone);
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
+  }
+  async function captureBaseSlideImage(slide){
+    if (!slide) return null;
+    if (slide.kind === 'plotly' && plotlyGD && Plotly?.toImage) {
+      try {
+        return await Plotly.toImage(plotlyGD, {
+          format: 'png',
+          width: 640,
+          height: 360,
+          scale: 1
+        });
+      } catch (err) { /* noop */ }
+    }
+    if (slide.kind === 'd3') {
+      try {
+        return await captureD3AsDataUrl();
+      } catch (err2) { /* noop */ }
+    }
+    return null;
+  }
+  async function buildSubmissionSnapshot(slide, state){
+    if (!slide || isNarrativeSlide(slide)) return null;
+    const baseDataUrl = await captureBaseSlideImage(slide);
+    if (!baseDataUrl) return null;
+    try {
+      const img = await loadImage(baseDataUrl);
+      const width = 320;
+      const height = 180;
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+      const ann = cloneAnnotations(state?.annotations);
+      if (ann?.strokes?.length) drawAnnotationsToCanvas(ctx, ann, width, height);
+      return canvas.toDataURL('image/webp', 0.72);
+    } catch (err3) {
+      return null;
+    }
+  }
+
+  function updateMetaBox(slide){
+    return;
+  }
+
+  function renderTitleOnly(slide){
+    const el = $('chart');
+    const title = escapeHtml(slide?.title || 'Slide');
+    const subtitle = escapeHtml(slide?.subtitle || '');
+    const author = escapeHtml(slide?.payload?.author || '');
+    const isSection = slide?.kind === 'section' || slide?.layout === 'section-only';
+    const variantClass = isSection ? 'narrative-section' : 'narrative-title';
+    el.innerHTML = `
+      <div class="title-only ${variantClass}">
+        <div class="title-only__content">
+          <h2>${title}</h2>
+          ${subtitle ? `<p>${subtitle}</p>` : ''}
+          ${author ? `<p class="muted" style="margin-top:.6rem;">By ${author}</p>` : ''}
+        </div>
+      </div>
+    `;
+  }
+
+  // Initial bootstrap: load slides and presenter state once
+  async function bootstrap(){
+    slides = await (await fetch(withSession('/api/slides'))).json();
+    // Use presenter's current as our initial starting slide & revealed limit
+    const j = await (await fetch(withSession('/api/slide/current'))).json();
+    presenterIndex = j.index;
+    maxRevealed = (typeof j.max_revealed === 'number') ? j.max_revealed : j.index;
+    audienceIndex = presenterIndex; // start aligned initially only
+    slideLabel.textContent = labelFor(audienceIndex);
+    setNavButtons();
+    // Render our current slide using presenter's presentation_state 
+    const startingSlide = currentSlide();
+    renderSlide(startingSlide, j.presentation_state);
+    setInteractionButtonsForSlide(startingSlide);
+    updateMetaBox(startingSlide);
+    updateDoneButtonForCurrentSlide();
+    refreshChat();
+    beginSlideTimerFor(startingSlide);
+    if (startingSlide?.id) sendPresence(startingSlide.id, false);
+    startPresencePings();
+  }
+
+  // --- Navigation keeps audienceIndex local ---
+  function goToPreviousSlide(){
+    if (audienceIndex > 0) {
+      followPresenter = false;
+      if (followPresenterEl) followPresenterEl.checked = false;
+      audienceIndex -= 1;
+      onSlideChangedLocally();
+    }
+  }
+  function goToNextSlide(){
+    if (audienceIndex < maxRevealed) {
+      followPresenter = false;
+      if (followPresenterEl) followPresenterEl.checked = false;
+      audienceIndex += 1;
+      onSlideChangedLocally();
+    }
+  }
+  prevBtn.onclick = goToPreviousSlide;
+  nextBtn.onclick = goToNextSlide;
+  function onSlideChangedLocally(){
+    // Clear per-slide runtime trackers
+    plotlyGD = null; lastRelayout = null; lastSelectedByTrace = {}; plotlyVisibility = [];
+    window._d3_ctx = null;
+    setNavButtons();
+    const slide = currentSlide();
+    slideLabel.textContent = labelFor(audienceIndex);
+    // Render with *default* of that slide (audience-driven navigation shouldn't pull presenter state)
+    beginSlideTimerFor(slide);
+    renderSlide(slide);
+    setInteractionButtonsForSlide(slide);
+    updateMetaBox(slide);
+    updateDoneButtonForCurrentSlide();
+    refreshChat();
+    maybeDismissNoticeOnSync();
+    if (slide?.id) sendPresence(slide.id, false);
+  }
+
+  function isTypingTarget(node){
+    if (!node) return false;
+    if (node.isContentEditable) return true;
+    const tag = (node.tagName || '').toUpperCase();
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+  }
+  const NEXT_KEY_SET = new Set(['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Spacebar']);
+  const PREV_KEY_SET = new Set(['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace']);
+  document.addEventListener('keydown', function(ev){
+    if (isTypingTarget(ev.target)) return;
+    const key = ev.key;
+    if (NEXT_KEY_SET.has(key)) {
+      ev.preventDefault();
+      goToNextSlide();
+    } else if (PREV_KEY_SET.has(key)) {
+      ev.preventDefault();
+      goToPreviousSlide();
+    }
+  });
+
+  // Local reset for this audience's current slide
+  resetBtn.onclick = function(){
+    const slide = currentSlide();
+    annotationMode = false;
+    annotationStroke = null;
+    syncAnnotationModeUI();
+    if (slide?.id) {
+      doneStateBySlide.set(slide.id, { interacted: false, done: true, submitted: false });
+      interactionKindsBySlide.delete(slide.id);
+      postDoneStatus(slide.id, true);
+    }
+    followPresenter = true;
+    if (followPresenterEl) followPresenterEl.checked = true;
+    plotlyGD = null; lastRelayout = null; lastSelectedByTrace = {}; plotlyVisibility = [];
+    window._d3_ctx = null;
+    renderSlide(slide); // default of this slide
+    setInteractionButtonsForSlide(slide);
+    updateMetaBox(slide);
+    updateDoneButtonForCurrentSlide();
+  };
+
+  // Submit current view (captures plotly/d3 state)
+  submitBtn.onclick = async function(){
+    const slide = currentSlide();
+    if (!slide) return;
+    const payload = collectStateForCurrent();
+    const snapshot = await buildSubmissionSnapshot(slide, payload);
+    if (snapshot) payload.snapshot = snapshot;
+    const res = await fetch(withSession('/api/submit'), {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        slide_id: slide.id,
+        user_id: userId || 'anon',
+        user_token: userToken,
+        state: Object.keys(payload).length ? payload : null
+      })
+    });
+    if (!res.ok) return;
+    const st = getDoneState(slide.id);
+    doneStateBySlide.set(slide.id, { interacted: !!st.interacted, done: true, submitted: true });
+    postDoneStatus(slide.id, true);
+    followPresenter = true;
+    if (followPresenterEl) followPresenterEl.checked = true;
+    setInteractionButtonsForSlide(slide);
+    updateDoneButtonForCurrentSlide();
+  };
+
+  // --- Sidebar (chat-like) ---
+  function addChatItem(item){
+    const s = currentSlide();
+    if (!s || item.slide_id !== s.id) return;
+    const div = document.createElement('div');
+    div.className = 'msg';
+    div.title = 'Click to recall this view locally';
+    const thumbBtn = document.createElement('button');
+    thumbBtn.type = 'button';
+    thumbBtn.className = 'submission-thumb';
+    thumbBtn.title = 'Preview this submission';
+    const snapshot = item?.state?.snapshot;
+    if (typeof snapshot === 'string' && snapshot.startsWith('data:image/')) {
+      const img = document.createElement('img');
+      img.src = snapshot;
+      img.alt = 'Submission snapshot';
+      img.loading = 'lazy';
+      thumbBtn.appendChild(img);
+    } else {
+      thumbBtn.innerHTML = thumbnailSVGForState(item.state || null);
+    }
+    thumbBtn.addEventListener('click', function(ev){
+      ev.stopPropagation();
+      applyStateToPreview(s.id, item.state || null, !(item.state));
+      markInteracted(s.id);
+    });
+    div.appendChild(thumbBtn);
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    const nameRow = document.createElement('div');
+    nameRow.className = 'meta-row';
+    const nameSpan = document.createElement('span');
+    nameSpan.className = 'uid';
+    nameSpan.textContent = item.user_id || 'anon';
+    nameRow.appendChild(nameSpan);
+    meta.appendChild(nameRow);
+    const timeLabel = formatSubmissionAge(item.ts);
+    if (timeLabel) {
+      const timeRow = document.createElement('div');
+      timeRow.className = 'meta-row';
+      const timeSpan = document.createElement('span');
+      timeSpan.className = 'muted';
+      timeSpan.textContent = timeLabel;
+      timeRow.appendChild(timeSpan);
+      meta.appendChild(timeRow);
+    }
+    if (item.user_token && userToken && item.user_token === userToken) {
+      const delRow = document.createElement('div');
+      delRow.className = 'meta-row';
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'delete-btn';
+      delBtn.textContent = 'Delete';
+      delBtn.addEventListener('click', function(ev){
+        ev.stopPropagation();
+        deleteSubmission(item.submission_id);
+      });
+      delRow.appendChild(delBtn);
+      meta.appendChild(delRow);
+    }
+    div.appendChild(meta);
+    div.onclick = function(){
+      applyStateToPreview(s.id, item.state || null, !(item.state));
+      markInteracted(s.id);
+    };
+    chatEl.prepend(div);
+    chatEl.scrollTop = 0;
+  }
+  function refreshChat(){
+    chatEl.innerHTML = '';
+    const s = currentSlide();
+    if (!s) return;
+    submissions
+      .filter(function(it){ return it.slide_id === s.id; })
+      .sort(function(a, b){
+        const at = Number(a?.ts) || 0;
+        const bt = Number(b?.ts) || 0;
+        return bt - at;
+      })
+      .forEach(addChatItem);
+  }
+
+  function removeSubmissionById(submissionId){
+    const idx = submissions.findIndex(it => it.submission_id === submissionId);
+    if (idx !== -1) {
+      submissions.splice(idx, 1);
+      refreshChat();
+    }
+  }
+  function clearSubmissionsForSlide(slideId){
+    if (!slideId) return;
+    for (let i = submissions.length - 1; i >= 0; i--) {
+      if (submissions[i] && submissions[i].slide_id === slideId) {
+        submissions.splice(i, 1);
+      }
+    }
+    refreshChat();
+  }
+
+  async function deleteSubmission(submissionId){
+    if (!submissionId || !userToken) return;
+    try {
+      const base = new URL(withSession(`/api/submit/${submissionId}`), location.origin);
+      base.searchParams.set('token', userToken);
+      const url = base.pathname + base.search;
+      const res = await fetch(url, {
+        method: 'DELETE'
+      });
+      if (!res.ok) {
+        const txt = await res.text().catch(() => '');
+        throw new Error(txt || 'Failed to delete submission');
+      }
+      removeSubmissionById(submissionId);
+    } catch (err) {
+      console.error(err);
+      alert('Unable to delete this submission right now.');
+    }
+  }
+
+  // --- Render controls ---
+  function renderControls(slide){
+    const kind = slide?.kind;
+    const meta = slide?.payload?.meta || {};
+    const ctr = $('controls');
+    ctr.innerHTML = '';
+
+    if (kind === 'd3') {
+      const chip = document.createElement('label');
+      chip.className = 'chip';
+      const placeholder = typeof meta.filter_default === 'number' ? meta.filter_default : 0;
+      const label = meta.filter_label || 'Filter X ≥';
+      chip.innerHTML = `${label} <input id="a_xmin" type="number" value="${placeholder}" step="0.1" style="width:6rem">`;
+      ctr.appendChild(chip);
+
+      setTimeout(function(){
+        const xminEl = document.getElementById('a_xmin');
+        if (xminEl) xminEl.addEventListener('input', function(e){
+          if(!window._d3_ctx) return;
+          const xmin = +e.target.value;
+          window._d3_ctx.pts.attr('visibility', function(d){ return d.x >= xmin ? 'visible' : 'hidden'; });
+          window._d3_ctx.filter = { xmin: xmin };
+          noteInteraction('d3:filter');
+        });
+      }, 0);
+    }
+  }
+
+  // --- Render slide kinds ---
+  function renderSlide(slide, appliedState){
+    const el = $('chart');
+    el.innerHTML = '';
+    plotlyGD = null;
+    lastRelayout = null; lastSelectedByTrace = {}; plotlyVisibility = [];
+    window._d3_ctx = null;
+    suppressAnalyticsFor(400);
+
+    if (!slide) {
+      updateMetaBox(null);
+      currentAnnotations = emptyAnnotations();
+      ensureAnnotationLayer();
+      return;
+    }
+
+    updateMetaBox(slide);
+
+    if (isNarrativeSlide(slide)) {
+      renderTitleOnly(slide);
+      currentAnnotations = emptyAnnotations();
+      ensureAnnotationLayer();
+      return;
+    }
+
+    renderControls(slide);
+
+    if (slide.kind === 'plotly') {
+      const fig = slide.payload.figure || {};
+      const overrideFig = appliedState?.figure;
+      const figData = clonePayload(overrideFig?.data || appliedState?.data || fig.data || []);
+      const figLayout = sanitizeFigureLayout(overrideFig?.layout || fig.layout || {});
+      const figConfig = Object.assign({responsive:true}, clonePayload(overrideFig?.config || {}));
+      Plotly.newPlot(el, figData, figLayout, figConfig).then(function(gd){
+        if (overrideFig?.frames?.length) {
+          Plotly.addFrames(gd, overrideFig.frames);
+        }
+        plotlyGD = gd;
+        plotlyVisibility = (gd.data || []).map(function(tr){
+          return normalizeVisibility(tr.visible);
+        });
+        let selectionInProgress = false;
+        let pointerDown = false;
+        let suppressAutoDeselectUntil = 0;
+        const handlePointerUp = function(){
+          pointerDown = false;
+          window.removeEventListener('pointerup', handlePointerUp);
+        };
+        const handlePointerDown = function(ev){
+          if (ev.button !== 0) return;
+          pointerDown = true;
+          window.addEventListener('pointerup', handlePointerUp);
+        };
+        gd.addEventListener('pointerdown', handlePointerDown);
+
+        function refreshVisibilityFromGD(){
+          plotlyVisibility = (gd.data || []).map(function(tr){
+            return normalizeVisibility(tr.visible);
+          });
+        }
+
+        if (appliedState?.relayout) Plotly.relayout(gd, appliedState.relayout);
+        if (appliedState?.restyle?.visible?.length) {
+          const vis = appliedState.restyle.visible;
+          for (let i=0; i<vis.length; i++) Plotly.restyle(gd, {visible: vis[i]}, [i]);
+        }
+        if (appliedState?.selectedpoints) {
+          lastSelectedByTrace = syncSelectionSnapshot(gd, appliedState.selectedpoints);
+        } else {
+          lastSelectedByTrace = {};
+        }
+        if (appliedState?.controls) {
+          applyPlotlyControls(gd, appliedState.controls);
+        }
+        if (appliedState?.controls) {
+          applyPlotlyControls(gd, appliedState.controls);
+        }
+
+        gd.on('plotly_relayout', function(ev){
+          lastRelayout = captureAxisRangesFromGD(gd);
+          if (isResizeOnlyRelayout(ev)) return;
+          noteInteraction('plotly:relayout');
+        });
+        gd.on('plotly_doubleclick', function(){
+          lastRelayout = captureAxisRangesFromGD(gd);
+          noteInteraction('plotly:doubleclick');
+        });
+        function clearAllTraceSelections(){
+          const traces = gd.data || [];
+          const indices = [];
+          suppressAutoDeselectUntil = Date.now() + 400;
+          for (let i=0; i<traces.length; i++) indices.push(i);
+          if (indices.length) Plotly.restyle(gd, {selectedpoints:[null]}, indices);
+          lastSelectedByTrace = {};
+        }
+        function applyLinkedSelectionFromKeys(keys){
+          if (!keys || !keys.size) {
+            clearAllTraceSelections();
+            return;
+          }
+          const traces = gd.data || [];
+          const indices = [];
+          for (let i=0; i<traces.length; i++) indices.push(i);
+          if (indices.length) {
+            suppressAutoDeselectUntil = Date.now() + 400;
+            Plotly.restyle(gd, {selectedpoints:[null]}, indices);
+          }
+          const snapshot = {};
+          for (let i=0; i<traces.length; i++) {
+            const sel = indexesForLinkedKeys(traces[i], keys);
+            const normalized = normalizeSelectionValue(sel);
+            Plotly.restyle(gd, {selectedpoints:[normalized]}, [i]);
+            if (normalized != null) {
+              snapshot[i] = Array.isArray(normalized) ? normalized.slice() : normalized;
+            }
+          }
+          lastSelectedByTrace = snapshot;
+        }
+        gd.on('plotly_selecting', function(){
+          if (!pointerDown) return;
+          selectionInProgress = true;
+        });
+        gd.on('plotly_selected', function(ev){
+          selectionInProgress = false;
+          const keys = linkedKeysFromPoints(gd, ev?.points);
+          applyLinkedSelectionFromKeys(keys && keys.size ? keys : null);
+          noteInteraction('plotly:select');
+        });
+        gd.on('plotly_deselect', function(){
+          selectionInProgress = false;
+          if (Date.now() < suppressAutoDeselectUntil) return;
+          clearAllTraceSelections();
+          noteInteraction('plotly:deselect');
+        });
+
+        gd.on('plotly_restyle', function(){
+          refreshVisibilityFromGD();
+          noteInteraction('plotly:restyle');
+        });
+        applyAnnotationsFromState(appliedState);
+        ensureAnnotationLayer();
+      });
+
+    } else if (slide.kind === 'd3') {
+      const payload = slide.payload || {};
+      const data = payload.data || [];
+      const meta = payload.meta || {};
+      const filterDefault = typeof meta.filter_default === 'number' ? meta.filter_default : 0;
+      const width = Math.max(1, el.clientWidth);
+      const height = Math.max(1, el.clientHeight || Math.round(width * 9 / 16));
+      const margin = {top:24,right:24,bottom:40,left:50};
+      const innerW = width - margin.left - margin.right;
+      const innerH = height - margin.top - margin.bottom;
+
+      const svg = d3.select(el).append('svg').attr('width', width).attr('height', height);
+      const g = svg.append('g').attr('transform', 'translate(' + margin.left + ',' + margin.top + ')');
+
+      const x0 = d3.scaleLinear().domain(d3.extent(data, d => d.x)).nice().range([0, innerW]);
+      const y0 = d3.scaleLinear().domain(d3.extent(data, d => d.y)).nice().range([innerH, 0]);
+
+      let x = x0.copy();
+      let y = y0.copy();
+      const axX = g.append('g').attr('transform', 'translate(0,' + innerH + ')').call(d3.axisBottom(x));
+      const axY = g.append('g').call(d3.axisLeft(y));
+
+      const riskColors = meta.risk_colors || null;
+      let riskDomain = riskColors ? Object.keys(riskColors) : Array.from(new Set(data.map(d => d.risk))).filter(Boolean);
+      if (!riskDomain.length) riskDomain = ['cohort'];
+      const riskRange = riskColors ? riskDomain.map(k => riskColors[k]) : ['#1f77b4', '#d62728', '#ff7f0e'];
+      const colorScale = d3.scaleOrdinal().domain(riskDomain).range(riskRange);
+
+      const pts = g.selectAll('circle').data(data).enter().append('circle')
+        .attr('cx', d => x(d.x))
+        .attr('cy', d => y(d.y))
+        .attr('r', 4)
+        .attr('fill', d => colorScale(d.risk || riskDomain[0]))
+        .attr('opacity', 0.85);
+      pts.append('title').text(function(d){
+        const risk = d.risk || riskDomain[0];
+        const stress = d.stress != null ? d.stress.toFixed(1) : '–';
+        const happy = d.happiness != null ? d.happiness.toFixed(1) : '–';
+        return `${risk} · ${d.device || 'device'}\nStress ${stress} · Happiness ${happy}`;
+      });
+
+      if (appliedState?.d3?.x_domain && appliedState?.d3?.y_domain) {
+        x.domain(appliedState.d3.x_domain);
+        y.domain(appliedState.d3.y_domain);
+        axX.call(d3.axisBottom(x)); axY.call(d3.axisLeft(y));
+        pts.attr('cx', d => x(d.x)).attr('cy', d => y(d.y));
+      }
+      const xminEl = document.getElementById('a_xmin');
+      function applyFilter(threshold){
+        const t = (threshold != null && !Number.isNaN(threshold)) ? threshold : filterDefault;
+        pts.attr('visibility', d => d.x >= t ? 'visible' : 'hidden');
+        if (xminEl) xminEl.value = String(t);
+        return t;
+      }
+      let activeFilter = filterDefault;
+      if (appliedState?.filter) {
+        activeFilter = applyFilter(+appliedState.filter.xmin);
+      } else {
+        activeFilter = applyFilter(filterDefault);
+      }
+
+      g.append('text')
+        .attr('class','axis-label')
+        .attr('x', innerW / 2)
+        .attr('y', innerH + 34)
+        .attr('text-anchor','middle')
+        .text(meta.x_label || 'X');
+      g.append('text')
+        .attr('class','axis-label')
+        .attr('transform','rotate(-90)')
+        .attr('x', -innerH / 2)
+        .attr('y', -40)
+        .attr('text-anchor','middle')
+        .text(meta.y_label || 'Y');
+
+      const legend = svg.append('g')
+        .attr('class','legend')
+        .attr('transform', `translate(${width - margin.right - 110}, ${margin.top})`);
+      riskDomain.forEach(function(label, idx){
+        const row = legend.append('g').attr('transform', `translate(0, ${idx * 18})`);
+        row.append('rect').attr('width', 12).attr('height', 12).attr('fill', colorScale(label)).attr('stroke','#111');
+        row.append('text').attr('x', 18).attr('y', 10).text(label);
+      });
+
+      const zoom = d3.zoom()
+        .filter(function(event){ return !event.ctrlKey && event.type !== 'dblclick'; })
+        .scaleExtent([1, 20])
+        .translateExtent([[0,0],[innerW, innerH]])
+        .extent([[0,0],[innerW, innerH]])
+        .on('zoom', function(event){
+          const t = event.transform;
+          x = t.rescaleX(x0); y = t.rescaleY(y0);
+          axX.call(d3.axisBottom(x)); axY.call(d3.axisLeft(y));
+          pts.attr('cx', d => x(d.x)).attr('cy', d => y(d.y));
+          window._d3_ctx.domains = { x: x.domain().slice(), y: y.domain().slice() };
+          noteInteraction('d3:zoom');
+        });
+
+      g.append('rect').attr('width', innerW).attr('height', innerH)
+        .style('fill','none').style('pointer-events','all').lower();
+
+      d3.select(el).select('svg').call(zoom).on('dblclick.zoom', null);
+
+      window._d3_ctx = {
+        svg: d3.select(el).select('svg').node(),
+        x0, y0, x, y,
+        pts, axX, axY, zoom,
+        domains: { x: x.domain().slice(), y: y.domain().slice() },
+        filter: { xmin: activeFilter },
+        meta: meta
+      };
+      applyAnnotationsFromState(appliedState);
+      ensureAnnotationLayer();
+    }
+  }
+
+  function collectStateForCurrent(){
+    const slide = currentSlide();
+    if (!slide) return {};
+    if (isNarrativeSlide(slide)) return {};
+    const state = {};
+    if (slide.kind === 'plotly') {
+      let update = (lastRelayout && Object.keys(lastRelayout).length) ? Object.assign({}, lastRelayout) : captureAxisRangesFromGD(plotlyGD);
+      if (Object.keys(update).length) state.relayout = update;
+
+      const sel = {};
+      Object.keys(lastSelectedByTrace).forEach(k => sel[k] = lastSelectedByTrace[k]);
+      if (Object.keys(sel).length) state.selectedpoints = sel;
+
+      if (Array.isArray(plotlyVisibility) && plotlyVisibility.length) {
+        state.restyle = { visible: plotlyVisibility.slice() };
+      }
+      const controls = capturePlotlyControls(plotlyGD);
+      if (controls) state.controls = controls;
+      const figSnapshot = capturePlotlyFigure(plotlyGD);
+      if (figSnapshot) state.figure = figSnapshot;
+      if (currentAnnotations?.strokes?.length) state.annotations = cloneAnnotations(currentAnnotations);
+      return state;
+    }
+    if (slide.kind === 'd3') {
+      const st = {};
+      if (window._d3_ctx?.domains) {
+        st.d3 = { x_domain: window._d3_ctx.domains.x, y_domain: window._d3_ctx.domains.y };
+      }
+      const xminEl = document.getElementById('a_xmin');
+      const xmin = xminEl ? (+xminEl.value || 0) : (window._d3_ctx?.filter?.xmin || 0);
+      st.filter = { xmin: xmin };
+      if (currentAnnotations?.strokes?.length) st.annotations = cloneAnnotations(currentAnnotations);
+      return st;
+    }
+    return {};
+  }
+  function applyStateToPreview(slideId, statePayload, isReset){
+    const slide = currentSlide();
+    if (!slide || slide.id !== slideId) return;
+    if (isReset) { renderSlide(slide); return; }
+    if (!statePayload) return;
+    suppressAnalyticsFor(300);
+
+    if (statePayload.figure || statePayload.data) {
+      renderSlide(slide, statePayload);
+      return;
+    }
+
+    if (statePayload.figure || statePayload.data) {
+      renderSlide(slide, statePayload);
+      return;
+    }
+
+    if (slide.kind === 'plotly' && plotlyGD) {
+      if (statePayload.relayout) Plotly.relayout(plotlyGD, statePayload.relayout);
+      if (statePayload.restyle && Array.isArray(statePayload.restyle.visible)) {
+        const vis = statePayload.restyle.visible;
+        for (let i=0; i<vis.length; i++) Plotly.restyle(plotlyGD, {visible: vis[i]}, [i]);
+      }
+      if (statePayload.selectedpoints) {
+        lastSelectedByTrace = syncSelectionSnapshot(plotlyGD, statePayload.selectedpoints);
+      }
+      if (statePayload.controls) {
+        applyPlotlyControls(plotlyGD, statePayload.controls);
+      }
+      applyAnnotationsFromState(statePayload);
+    } else if (slide.kind === 'd3' && window._d3_ctx && statePayload) {
+      const ctx = window._d3_ctx;
+      if (statePayload.d3?.x_domain && statePayload.d3?.y_domain) {
+        ctx.x.domain(statePayload.d3.x_domain);
+        ctx.y.domain(statePayload.d3.y_domain);
+        ctx.axX.call(d3.axisBottom(ctx.x));
+        ctx.axY.call(d3.axisLeft(ctx.y));
+        ctx.pts.attr('cx', d => ctx.x(d.x)).attr('cy', d => ctx.y(d.y));
+        ctx.domains = { x: ctx.x.domain().slice(), y: ctx.y.domain().slice() };
+      }
+      if (statePayload.filter) {
+        const xmin = +statePayload.filter.xmin || (ctx.meta && typeof ctx.meta.filter_default === 'number' ? ctx.meta.filter_default : 0);
+        ctx.pts.attr('visibility', d => d.x >= xmin ? 'visible' : 'hidden');
+        ctx.filter = { xmin: xmin };
+        const xminEl = document.getElementById('a_xmin');
+        if (xminEl) xminEl.value = String(xmin);
+      }
+      applyAnnotationsFromState(statePayload);
+    } else {
+      renderSlide(slide, statePayload);
+    }
+  }
+  if (annotateToggleBtn) {
+    annotateToggleBtn.addEventListener('click', function(){
+      const slide = currentSlide();
+      if (isNarrativeSlide(slide)) return;
+      annotationMode = !annotationMode;
+      if (annotationMode && followPresenter) {
+        followPresenter = false;
+        if (followPresenterEl) followPresenterEl.checked = false;
+      }
+      syncAnnotationModeUI();
+    });
+  }
+  if (clearAnnotationsBtn) {
+    clearAnnotationsBtn.addEventListener('click', function(){
+      if (!currentAnnotations?.strokes?.length) return;
+      const slide = currentSlide();
+      const slideId = slide?.id || null;
+      const hadNonAnnotation = hasNonAnnotationInteractions(slideId);
+      currentAnnotations = emptyAnnotations();
+      renderAnnotations();
+      if (hadNonAnnotation) {
+        noteInteraction('annotate:clear');
+        return;
+      }
+      if (slideId) {
+        interactionKindsBySlide.delete(slideId);
+        doneStateBySlide.set(slideId, { interacted: false, done: true, submitted: false });
+        postDoneStatus(slideId, true);
+      }
+      setInteractionButtonsForSlide(slide);
+      updateDoneButtonForCurrentSlide();
+    });
+  }
+  syncAnnotationControls();
+
+  // --- WebSocket: do NOT force audienceIndex on presenter slide changes ---
+  (async function initWS(){
+    const ok = await ensureAudienceAccess();
+    if (!ok) {
+      location.href = '/';
+      return;
+    }
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    const wsUrl = new URL(`${proto}://${location.host}/ws/audience`);
+    if (session) wsUrl.searchParams.set('session', session);
+    if (audienceCode) wsUrl.searchParams.set('aud_code', audienceCode);
+    const ws = new WebSocket(wsUrl.toString());
+
+    ws.onmessage = async function(ev){
+      let msg; try { msg = JSON.parse(ev.data); } catch(e){ return; }
+
+      if (msg.type === 'hello') {
+        applyAnalyticsEnabledState(msg.analytics_enabled !== false);
+        (msg.queue || []).forEach(it => submissions.push(it));
+        await bootstrap();
+      }
+      else if (msg.type === 'queue_new' && msg.item) {
+        submissions.push(msg.item);
+        addChatItem(msg.item); // append if it's for our current slide
+      }
+      else if (msg.type === 'queue_delete' && msg.submission_id) {
+        removeSubmissionById(msg.submission_id);
+      }
+      else if (msg.type === 'queue_clear_slide' && msg.slide_id) {
+        clearSubmissionsForSlide(msg.slide_id);
+      }
+      else if (msg.type === 'slide_change') {
+        try {
+          const j = await (await fetch(withSession('/api/slide/current'))).json();
+          presenterIndex = j.index;
+          maxRevealed = (typeof j.max_revealed === 'number') ? j.max_revealed : presenterIndex;
+          if (followPresenter) {
+            audienceIndex = clampToRevealed(presenterIndex);
+            const syncedSlide = currentSlide();
+            setNavButtons();
+            if (syncedSlide) {
+              beginSlideTimerFor(syncedSlide);
+              slideLabel.textContent = labelFor(audienceIndex);
+              renderSlide(syncedSlide, j.presentation_state);
+              setInteractionButtonsForSlide(syncedSlide);
+              updateMetaBox(syncedSlide);
+              updateDoneButtonForCurrentSlide();
+              refreshChat();
+              if (syncedSlide?.id) sendPresence(syncedSlide.id, false);
+            }
+            hideSlideNotice();
+            return;
+          }
+          const previousIdx = audienceIndex;
+          const clampedSlide = currentSlide(); // may clamp audienceIndex
+          setNavButtons();
+          if (audienceIndex !== previousIdx && clampedSlide) {
+            beginSlideTimerFor(clampedSlide);
+            slideLabel.textContent = labelFor(audienceIndex);
+            renderSlide(clampedSlide);
+            setInteractionButtonsForSlide(clampedSlide);
+            updateMetaBox(clampedSlide);
+            updateDoneButtonForCurrentSlide();
+            refreshChat();
+            if (clampedSlide?.id) sendPresence(clampedSlide.id, false);
+          }
+          showSlideNotice(presenterIndex);
+        } catch(e) { /* ignore */ }
+      }
+      else if (msg.type === 'presentation_terminated') {
+        location.href = '/';
+      }
+      else if (msg.type === 'audience_access_update') {
+        if (msg.enabled) {
+          const stillAuthorized = await ensureAudienceAccess();
+          if (!stillAuthorized) location.href = '/';
+        }
+      }
+      else if (msg.type === 'analytics_config_update') {
+        applyAnalyticsEnabledState(!!msg.enabled);
+      }
+    };
+  })();
+
+  document.addEventListener('visibilitychange', function(){
+    if (document.hidden) {
+      stopPresencePings();
+      sendPresence(null, true);
+      flushSlideTimer(true);
+      flushInteractions(true);
+    } else {
+      const slide = currentSlide();
+      if (slide) beginSlideTimerFor(slide);
+      if (slide?.id) sendPresence(slide.id, false);
+      startPresencePings();
+    }
+  });
+  ['beforeunload','pagehide'].forEach(function(evt){
+    window.addEventListener(evt, function(){
+      sendPresence(null, true);
+      stopPresencePings();
+      flushSlideTimer(true);
+      flushInteractions(true);
+    });
+  });
+
+  // (WS 'hello' will call bootstrap)
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,568 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>VizSync Home</title>
+    <link rel="icon" type="image/png" href="/static/favicon.png"/>
+    <style>
+      :root { color-scheme: light; }
+      body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 2rem; color: #111; background:#fff; }
+      h1 { margin: 0 0 1rem; }
+      .brand { display:flex; align-items:center; margin-bottom:.75rem; }
+      .brand img { width: 280px; height: auto; object-fit: contain; }
+      h2 { margin: 1.5rem 0 .6rem; font-size: 1.15rem; }
+      p { color: #666; margin: .25rem 0 0; }
+      .panel { border: 1px solid #ddd; border-radius: .8rem; padding: 1rem; margin-top: .75rem; max-width: 1180px; background:#fff; }
+      .panel ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .65rem; }
+      .section-header { display:flex; align-items:center; justify-content:space-between; gap:.75rem; flex-wrap:wrap; margin:1.5rem 0 .5rem; max-width:1180px; }
+      .section-header:first-of-type { margin-top: 0; }
+      .section-header h2 { margin: 0; }
+      .section-tools { display:flex; align-items:center; gap:.65rem; flex-wrap:wrap; }
+      .subheading { margin: 1rem 0 .4rem; font-size: 1rem; color: #4b5563; font-weight: 600; max-width: 1180px; }
+      .learn-more { font-size: .85rem; color:#6b7280; margin-top:1.25rem; max-width:1180px; }
+      .learn-more a { color: inherit; text-decoration: underline; }
+      .learn-more a:hover { color:#374151; }
+      .mobile-notice { display:none; border:1px solid #f59e0b; background:#fef3c7; color:#92400e; border-radius:.65rem; padding:.75rem 1rem; font-size:.95rem; margin:1rem 0; max-width:1180px; }
+      .modal-overlay { position:fixed; inset:0; background:rgba(15,23,42,.65); display:flex; align-items:center; justify-content:center; padding:1.5rem; z-index:1200; backdrop-filter:blur(4px); }
+      .modal-overlay[hidden] { display:none; }
+      .modal-card { width:min(460px, 94vw); background:#fff; border-radius:1rem; box-shadow:0 30px 70px rgba(15,23,42,.4); padding:1.5rem; }
+      .modal-card h3 { margin:0 0 .25rem; }
+      .modal-card p { margin:.2rem 0 1rem; color:#475569; }
+      .password-form { display:flex; flex-direction:column; gap:.9rem; }
+      .password-form label { font-weight:600; font-size:.95rem; }
+      .password-form input { padding:.65rem .75rem; border:1px solid #d0d7de; border-radius:.55rem; font-size:1rem; }
+      .password-error { font-size:.9rem; color:#b91c1c; margin:-.35rem 0 0; min-height:1.2rem; }
+      .modal-actions { display:flex; justify-content:flex-end; gap:.6rem; }
+      .modal-actions .button { min-width:120px; text-align:center; }
+      @media (max-width: 768px) {
+        .mobile-notice { display:block; }
+      }
+      .row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; border: 1px solid #dbeafe; border-radius: .65rem; padding: .75rem .85rem; background:#f8fafc; }
+      .desktop-only {}
+      @media (max-width: 768px) {
+        .desktop-only { display:none !important; }
+      }
+      .name { font-weight: 700; margin: 0; color: #111; }
+      .stored-row,
+      .active-row { background:#f8fafc; border-color:#dbeafe; }
+      .stored-row .name,
+      .active-row .name { color:#0f172a; }
+      .stored-row .meta,
+      .active-row .meta { color:#475569; }
+      .meta { margin: .15rem 0 0; font-size: .9rem; color: #666; }
+      .mini-form { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; justify-content: flex-end; }
+      .upload-form { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; justify-content: space-between; width: 100%; }
+      .upload-left { display:flex; align-items:center; }
+      .upload-right { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; justify-content:flex-end; margin-left:auto; }
+      .mini-input { padding: .52rem .6rem; border: 1px solid #d0d7de; border-radius: .5rem; min-width: 12rem; background:#fff; color:#111; }
+      .actions { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; justify-content:flex-end; }
+      .button { display: inline-block; padding: .55rem .85rem; border: 1px solid #333; border-radius: .55rem; text-decoration: none; background: #fff; color: #111; font-weight: 600; cursor: pointer; }
+      .button:hover { filter: brightness(0.98); }
+      .button.secondary { border-color:#555; color:#333; }
+      .button.refresh-button[disabled] { opacity: .65; cursor: wait; }
+      .button.danger { border-color:#b91c1c; color:#b91c1c; }
+      .button.danger:hover { background:#b91c1c; color:#fff; }
+      .terminate-session-form { display:inline-block; }
+      form { margin: 0; }
+      .empty { color: #666; font-style: italic; }
+    </style>
+  </head>
+  <body>
+    <div class="brand">
+      <img src="/static/vizsync_logo.png" alt="VizSync logo">
+    </div>
+    <p class="desktop-only">Join an active room or start presenting a loaded deck.</p>
+    <p class="mobile-notice" role="status">VizSync is optimized for desktop displays. Please switch to a larger screen for the best experience.</p>
+
+    <div class="section-header">
+      <h2>Active Presentations</h2>
+      <button type="button" class="button refresh-button" id="refresh-presentations" data-status-url="{{ status_url or '' }}" title="Refresh the list of active presentations">Refresh</button>
+    </div>
+    <div class="panel">
+      <div id="active-presentations-body">
+        {% if active_presentations %}
+        <ul>
+          {% for p in active_presentations %}
+          <li class="row active-row">
+            <div>
+              <p class="name">{{ p.name }}</p>
+              <p class="meta">{{ p.author ~ ' · ' if p.author else '' }}Presented by {{ p.presenter_name }}</p>
+            </div>
+            <div class="actions">
+              {% if p.can_rejoin_as_presenter %}
+              <form method="post" action="{{ p.terminate_url }}" class="terminate-session-form">
+                <button class="button danger" type="submit">Terminate</button>
+              </form>
+              <a class="button secondary" href="{{ p.presenter_url }}" title="Rejoin this session as presenter">Rejoin as Presenter</a>
+              {% else %}
+              <a class="button" href="{{ p.audience_url }}" data-mobile-url="{{ p.audience_mobile_url or p.audience_url }}">Join Audience</a>
+              {% endif %}
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="empty">No active presentations right now.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="section-header desktop-only">
+      <h2>Stored Presentations</h2>
+      <div class="section-tools">
+        <label class="meta" style="display:inline-flex; align-items:center; gap:.35rem; margin:0;">
+          <input type="checkbox" id="require-audience-code" checked>
+          Require Entry Code
+        </label>
+        <label class="meta" style="display:inline-flex; align-items:center; gap:.35rem; margin:0;">
+          <input type="checkbox" id="enable-analytics" checked>
+          Analytics
+        </label>
+        <input id="present-on-presenter-name" class="mini-input presenter-name-input" type="text" name="presenter_name" maxlength="60" required placeholder="Presenter name">
+      </div>
+    </div>
+    <div class="panel desktop-only">
+      {% if loaded_presentations %}
+      <ul>
+        {% for p in loaded_presentations %}
+        <li class="row stored-row">
+          <div>
+            <p class="name">{{ p.name }}</p>
+            <p class="meta">{{ p.author ~ ' · ' if p.author else '' }}{{ p.slide_count }} slides · {% if p.locked %}Locked{% else %}Open{% endif %}</p>
+          </div>
+          <form method="post" action="{{ p.start_url }}" class="mini-form presentation-start-form" data-locked="{{ '1' if p.locked else '0' }}" data-deck-name="{{ p.name|e }}">
+            <input type="hidden" name="presenter_name" class="presenter-name-hidden">
+            <input type="hidden" name="require_audience_code" class="require-code-hidden">
+            <input type="hidden" name="analytics_enabled" class="analytics-enabled-hidden" value="1">
+            <input type="hidden" name="presentation_password" class="presentation-password-hidden">
+            <button class="button" type="submit">Start Presentation</button>
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="empty">No presentations loaded.</p>
+      {% endif %}
+    </div>
+    <h3 class="subheading desktop-only">Upload Temporary Presentation</h3>
+    <div class="panel desktop-only">
+      <p class="meta" style="margin-bottom:.6rem;">Upload a `.zip` bundle with a `presentation.py`, using the VizSync directory structure and a `@vizsync` decorator for each slide you plan to present. All data is deleted after the presentation is terminated.</p>
+      <div class="row">
+        <form method="post" action="{{ upload_start_url }}" class="upload-form" enctype="multipart/form-data">
+          <div class="upload-left">
+            <input class="mini-input" type="file" name="upload_zip" accept=".zip,application/zip" required>
+          </div>
+          <div class="upload-right">
+            <input type="hidden" name="presenter_name" class="presenter-name-hidden">
+            <input type="hidden" name="require_audience_code" class="require-code-hidden">
+            <input type="hidden" name="analytics_enabled" class="analytics-enabled-hidden" value="1">
+            <button class="button" type="submit">Upload and Start</button>
+          </div>
+        </form>
+      </div>
+    </div>
+    <div id="passwordOverlay" class="modal-overlay" hidden aria-hidden="true" role="dialog" aria-labelledby="passwordOverlayTitle">
+      <div class="modal-card">
+        <h3 id="passwordOverlayTitle">Enter Presentation Password</h3>
+        <p class="muted">Unlock <span id="passwordDeckLabel">this presentation</span> to continue.</p>
+        <form id="passwordForm" class="password-form" autocomplete="off">
+          <label for="passwordInput">Presentation Password</label>
+          <input id="passwordInput" type="password" placeholder="Enter Presentation Password" autocomplete="current-password" required>
+          <div id="passwordError" class="password-error" role="alert" hidden>Incorrect password. Try again.</div>
+          <div class="modal-actions">
+            <button type="button" class="button secondary" id="passwordCancel">Cancel</button>
+            <button type="submit" class="button">Continue</button>
+          </div>
+        </form>
+      </div>
+    </div>
+    <p class="learn-more">Curious about VizSync? <a href="https://matthewklich.com/vizsync" target="_blank" rel="noreferrer noopener">Learn more</a>.</p>
+    <script>
+      (function(){
+        const KEY = 'vizsync:presenter_name';
+        const inputs = Array.from(document.querySelectorAll('.presenter-name-input'));
+        const sharedInput = document.getElementById('present-on-presenter-name');
+        const requireCheckbox = document.getElementById('require-audience-code');
+        const analyticsCheckbox = document.getElementById('enable-analytics');
+        const hiddenFields = Array.from(document.querySelectorAll('.presenter-name-hidden'));
+        const requireHiddenFields = Array.from(document.querySelectorAll('.require-code-hidden'));
+        const analyticsHiddenFields = Array.from(document.querySelectorAll('.analytics-enabled-hidden'));
+        const deckForms = Array.from(document.querySelectorAll('.presentation-start-form'));
+        const uploadForms = Array.from(document.querySelectorAll('.upload-form'));
+        const passwordOverlay = document.getElementById('passwordOverlay');
+        const passwordForm = document.getElementById('passwordForm');
+        const passwordInput = document.getElementById('passwordInput');
+        const passwordCancel = document.getElementById('passwordCancel');
+        const passwordDeckLabel = document.getElementById('passwordDeckLabel');
+        const passwordError = document.getElementById('passwordError');
+        const DEFAULT_PASSWORD_ERROR = 'Incorrect password. Try again.';
+        let saved = '';
+        try { saved = localStorage.getItem(KEY) || ''; } catch (e) { saved = ''; }
+        const setPasswordError = function(message) {
+          if (!passwordError) return;
+          if (message) {
+            passwordError.textContent = message;
+            passwordError.hidden = false;
+          } else {
+            passwordError.textContent = DEFAULT_PASSWORD_ERROR;
+            passwordError.hidden = true;
+          }
+        };
+        const syncHiddenFields = function(value) {
+          const trimmed = (value || '').trim();
+          hiddenFields.forEach(function(field){ field.value = trimmed; });
+        };
+        const syncRequireFields = function(checked) {
+          const value = checked ? '1' : '';
+          requireHiddenFields.forEach(function(field){ field.value = value; });
+        };
+        const syncAnalyticsFields = function(checked) {
+          const value = checked ? '1' : '';
+          analyticsHiddenFields.forEach(function(field){ field.value = value; });
+        };
+        const attachTerminateHandler = function(form) {
+          if (!form || form.__terminateBound) return;
+          form.__terminateBound = true;
+          form.addEventListener('submit', function(ev){
+            if (!window.confirm('Terminate this presentation?')) {
+              ev.preventDefault();
+            }
+          });
+        };
+        inputs.forEach(function(input){
+          if (saved && !input.value) input.value = saved;
+          input.addEventListener('input', function(){
+            const next = (input.value || '').trim();
+            inputs.forEach(function(other){ if (other !== input) other.value = next; });
+            syncHiddenFields(next);
+          });
+        });
+        if (saved) syncHiddenFields(saved);
+        Array.from(document.querySelectorAll('form.mini-form, form.upload-form')).forEach(function(form){
+          form.addEventListener('submit', function(){
+            const input = form.querySelector('.presenter-name-input') || sharedInput;
+            const name = (input && input.value ? input.value : '').trim();
+            if (!name) return;
+            try { localStorage.setItem(KEY, name); } catch (e) { /* ignore */ }
+          });
+        });
+        if (requireCheckbox) {
+          syncRequireFields(requireCheckbox.checked);
+          requireCheckbox.addEventListener('change', function(){
+            syncRequireFields(requireCheckbox.checked);
+          });
+        } else {
+          syncRequireFields(false);
+        }
+        if (analyticsCheckbox) {
+          syncAnalyticsFields(analyticsCheckbox.checked);
+          analyticsCheckbox.addEventListener('change', function(){
+            syncAnalyticsFields(analyticsCheckbox.checked);
+          });
+        } else {
+          syncAnalyticsFields(true);
+        }
+        if (sharedInput) {
+          sharedInput.addEventListener('input', function(){
+            syncHiddenFields(sharedInput.value);
+          });
+        }
+        const requestPresentationPassword = function(deckName, errorMessage) {
+          return new Promise(function(resolve){
+            const fallback = function(){
+              const promptMessage = errorMessage ? errorMessage + '\\n\\nEnter Presentation Password' : 'Enter Presentation Password';
+              const raw = window.prompt(promptMessage, '');
+              resolve((raw || '').trim());
+            };
+            if (!passwordOverlay || !passwordForm || !passwordInput) {
+              fallback();
+              return;
+            }
+            if (passwordDeckLabel) passwordDeckLabel.textContent = deckName || 'this presentation';
+            passwordOverlay.hidden = false;
+            passwordOverlay.setAttribute('aria-hidden', 'false');
+            passwordInput.value = '';
+            if (errorMessage) {
+              setPasswordError(errorMessage);
+            } else {
+              setPasswordError('');
+            }
+            passwordInput.focus();
+            const cleanup = function(value){
+              passwordOverlay.hidden = true;
+              passwordOverlay.setAttribute('aria-hidden', 'true');
+              passwordForm.removeEventListener('submit', onSubmit);
+              if (passwordCancel) passwordCancel.removeEventListener('click', onCancel);
+              setPasswordError('');
+              resolve((value || '').trim());
+            };
+            const onSubmit = function(ev){
+              ev.preventDefault();
+              const value = (passwordInput.value || '').trim();
+              if (!value) {
+                passwordInput.focus();
+                return;
+              }
+              cleanup(value);
+            };
+            const onCancel = function(ev){
+              ev.preventDefault();
+              cleanup('');
+            };
+            passwordForm.addEventListener('submit', onSubmit);
+            if (passwordCancel) passwordCancel.addEventListener('click', onCancel);
+          });
+        };
+
+        const submitPresentationStartViaFetch = async function(form) {
+          const actionAttr = (form.getAttribute('action') || '').trim();
+          const action = actionAttr || form.action;
+          if (!action) {
+            return { status: 'error', reason: 'missing_action' };
+          }
+          if (typeof window.fetch !== 'function' || typeof window.FormData !== 'function') {
+            return { status: 'fallback' };
+          }
+          const formData = new FormData(form);
+          try {
+            const response = await fetch(action, {
+              method: 'POST',
+              credentials: 'same-origin',
+              body: formData,
+            });
+            if (response.ok) {
+              if (response.redirected && response.url) {
+                window.location.href = response.url;
+              } else {
+                window.location.reload();
+              }
+              return { status: 'success' };
+            }
+            if (response.status === 403) {
+              return { status: 'invalid_password' };
+            }
+            return { status: 'error', response };
+          } catch (error) {
+            return { status: 'error', error };
+          }
+        };
+
+        deckForms.forEach(function(form){
+          form.addEventListener('submit', function(ev){
+            if (form.dataset.submitting === '1') {
+              form.dataset.submitting = '0';
+              return;
+            }
+            ev.preventDefault();
+            const source = sharedInput;
+            const name = (source && source.value ? source.value : '').trim();
+            if (!name) {
+              if (source) source.focus();
+              return;
+            }
+            (async function(){
+              const hiddenPassword = form.querySelector('.presentation-password-hidden');
+              if (hiddenPassword) hiddenPassword.value = '';
+              const requiresPassword = (form.dataset.locked || '') === '1';
+              const deckName = form.dataset.deckName || 'this presentation';
+              if (requiresPassword) {
+                const entered = await requestPresentationPassword(deckName);
+                if (!entered) return;
+                if (hiddenPassword) hiddenPassword.value = entered;
+              }
+              syncHiddenFields(name);
+              syncRequireFields(requireCheckbox ? requireCheckbox.checked : false);
+              syncAnalyticsFields(analyticsCheckbox ? analyticsCheckbox.checked : true);
+              if (!requiresPassword) {
+                form.dataset.submitting = '1';
+                form.submit();
+                return;
+              }
+              while (true) {
+                const result = await submitPresentationStartViaFetch(form);
+                if (result.status === 'success') {
+                  return;
+                }
+                if (result.status === 'fallback') {
+                  form.dataset.submitting = '1';
+                  form.submit();
+                  return;
+                }
+                if (result.status === 'invalid_password') {
+                  const retry = await requestPresentationPassword(deckName, DEFAULT_PASSWORD_ERROR);
+                  if (!retry) return;
+                  if (hiddenPassword) hiddenPassword.value = retry;
+                  continue;
+                }
+                window.alert('Unable to start the presentation. Please try again in a moment.');
+                return;
+              }
+            })();
+          });
+        });
+
+        uploadForms.forEach(function(form){
+          form.addEventListener('submit', function(ev){
+            const source = sharedInput;
+            const name = (source && source.value ? source.value : '').trim();
+            if (!name) {
+              ev.preventDefault();
+              if (source) source.focus();
+              return;
+            }
+            syncHiddenFields(name);
+            syncRequireFields(requireCheckbox ? requireCheckbox.checked : false);
+            syncAnalyticsFields(analyticsCheckbox ? analyticsCheckbox.checked : true);
+          });
+        });
+        document.querySelectorAll('.terminate-session-form').forEach(attachTerminateHandler);
+
+        const handleMobileJoinRedirect = function(ev) {
+          let node = ev.target;
+          if (!node) return;
+          if (node.nodeType !== 1) {
+            node = node.parentElement;
+          }
+          if (!node || typeof node.closest !== 'function') return;
+          const link = node.closest('a[data-mobile-url]');
+          if (!link) return;
+          if (!window.matchMedia('(max-width: 768px)').matches) return;
+          const mobileUrl = link.dataset.mobileUrl || link.getAttribute('href');
+          if (!mobileUrl) return;
+          ev.preventDefault();
+          window.location.href = mobileUrl;
+        };
+        document.addEventListener('click', handleMobileJoinRedirect);
+
+        const refreshButton = document.getElementById('refresh-presentations');
+        const activeContainer = document.getElementById('active-presentations-body');
+        const statusUrl = refreshButton ? (refreshButton.dataset.statusUrl || '').trim() : '';
+        if (refreshButton && activeContainer && statusUrl) {
+          const defaultLabel = refreshButton.textContent.trim() || 'Refresh';
+          let inFlight = false;
+
+          const renderActive = function(items) {
+            if (!Array.isArray(items) || !items.length) {
+              activeContainer.innerHTML = '<p class="empty">No active presentations right now.</p>';
+              return;
+            }
+            const list = document.createElement('ul');
+            items.forEach(function(item) {
+              const row = document.createElement('li');
+              row.className = 'row';
+
+              const details = document.createElement('div');
+              const name = document.createElement('p');
+              name.className = 'name';
+              name.appendChild(document.createTextNode(item.name || 'Presentation'));
+              if (item.author) {
+                const author = document.createElement('span');
+                author.className = 'meta';
+                author.textContent = ' · ' + item.author;
+                name.appendChild(author);
+              }
+              const meta = document.createElement('p');
+              meta.className = 'meta';
+              const presenter = item.presenter_name || 'Presenter';
+              meta.textContent = 'Active now · Presented by ' + presenter;
+              details.appendChild(name);
+              details.appendChild(meta);
+              row.appendChild(details);
+
+              const actions = document.createElement('div');
+              actions.className = 'actions';
+              if (item.can_rejoin_as_presenter) {
+                if (item.terminate_url) {
+                  const terminateForm = document.createElement('form');
+                  terminateForm.className = 'terminate-session-form';
+                  terminateForm.method = 'post';
+                  terminateForm.action = item.terminate_url;
+                  const terminateBtn = document.createElement('button');
+                  terminateBtn.className = 'button danger';
+                  terminateBtn.type = 'submit';
+                  terminateBtn.textContent = 'Terminate';
+                  terminateForm.appendChild(terminateBtn);
+                  actions.appendChild(terminateForm);
+                  attachTerminateHandler(terminateForm);
+                }
+                if (item.presenter_url) {
+                  const rejoinBtn = document.createElement('a');
+                  rejoinBtn.className = 'button secondary';
+                  rejoinBtn.href = item.presenter_url;
+                  rejoinBtn.title = 'Rejoin this session as presenter';
+                  rejoinBtn.textContent = 'Rejoin as Presenter';
+                  actions.appendChild(rejoinBtn);
+                }
+              } else if (item.audience_url) {
+                const joinBtn = document.createElement('a');
+                joinBtn.className = 'button';
+                joinBtn.href = item.audience_url;
+                joinBtn.dataset.mobileUrl = item.audience_mobile_url || item.audience_url || '';
+                joinBtn.textContent = 'Join Audience';
+                actions.appendChild(joinBtn);
+              }
+              row.appendChild(actions);
+              list.appendChild(row);
+            });
+            activeContainer.innerHTML = '';
+            activeContainer.appendChild(list);
+          };
+
+          const setLoading = function(flag) {
+            inFlight = flag;
+            refreshButton.disabled = flag;
+            refreshButton.textContent = flag ? 'Refreshing...' : defaultLabel;
+            if (flag) {
+              refreshButton.setAttribute('aria-busy', 'true');
+            } else {
+              refreshButton.removeAttribute('aria-busy');
+            }
+          };
+
+          const handleError = function(message) {
+            let note = document.getElementById('refresh-error-note');
+            if (!message) {
+              if (note) note.remove();
+              return;
+            }
+            if (!note) {
+              note = document.createElement('p');
+              note.id = 'refresh-error-note';
+              note.className = 'meta';
+              note.style.marginTop = '.35rem';
+              refreshButton.parentElement.appendChild(note);
+            }
+            note.textContent = message;
+          };
+
+          refreshButton.addEventListener('click', function() {
+            if (inFlight) return;
+            setLoading(true);
+            fetch(statusUrl, {
+              method: 'GET',
+              credentials: 'same-origin',
+              cache: 'no-store',
+              headers: { 'Accept': 'application/json' },
+            })
+              .then(function(resp) {
+                if (!resp.ok) throw new Error('Failed to load presentation status');
+                return resp.json();
+              })
+              .then(function(payload) {
+                handleError('');
+                renderActive((payload && payload.active_presentations) || []);
+              })
+              .catch(function(err) {
+                console.error('Unable to refresh presentations', err);
+                handleError('Unable to refresh right now. Please try again.');
+              })
+              .finally(function() {
+                setLoading(false);
+              });
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>

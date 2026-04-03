@@ -1,0 +1,1 @@
+"Now that we've covered routines, let me set up the productivity story: when I say 'dependence' here I mean how intensely we crave the device, and 'productivity' is the output score we actually care about, so the next quadrant view will feel intuitive."
